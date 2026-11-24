@@ -1,27 +1,10 @@
 mod db;
 
-use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 use tauri::Emitter;
 use tauri::Manager;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
-
-#[tauri::command]
-fn get_tray_icon_path(app: tauri::AppHandle) -> Result<String, String> {
-  let path = app
-    .path()
-    .resource_dir()
-    .map(|d: PathBuf| d.join("icons").join("32x32.png"))
-    .ok()
-    .filter(|p: &PathBuf| p.exists())
-    .or_else(|| {
-      let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons").join("32x32.png");
-      dev_path.exists().then_some(dev_path)
-    })
-    .ok_or_else(|| "Tray icon not found".to_string())?;
-  Ok(path.to_string_lossy().to_string())
-}
 
 #[tauri::command]
 fn exit_app() {
@@ -122,7 +105,7 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
-      get_tray_icon_path, exit_app, inject_text,
+      exit_app, inject_text,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
     ])

@@ -1,44 +1,66 @@
 "use client"
 
+import { isTauri } from "@/lib/tauri"
+
 /**
- * Menu bar tray for the desktop app. Creates the tray icon and updates tooltip when recording.
- * Only runs when window.__TAURI__ is defined.
+ * Menu bar tray for the desktop app. Creates the tray icon and updates the tooltip while recording.
  */
 
 let trayRef: { setTooltip: (t: string) => Promise<void> } | null = null
+let initPromise: Promise<void> | null = null
 
 export function setTrayRecording(recording: boolean): void {
   if (!trayRef) return
   trayRef.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe").catch(() => {})
 }
 
-export async function initTray(): Promise<void> {
-  if (typeof window === "undefined" || !(window as unknown as { __TAURI__?: unknown }).__TAURI__ || trayRef) return
+export function initTray(): Promise<void> {
+  if (!isTauri()) return Promise.resolve()
+  if (!initPromise) initPromise = createTray()
+  return initPromise
+}
+
+async function createTray(): Promise<void> {
   try {
     const { invoke } = await import("@tauri-apps/api/core")
     const { TrayIcon } = await import("@tauri-apps/api/tray")
     const { Menu } = await import("@tauri-apps/api/menu")
     const { getCurrentWindow } = await import("@tauri-apps/api/window")
-
+    const { defaultWindowIcon } = await import("@tauri-apps/api/app")
     const { emit } = await import("@tauri-apps/api/event")
-    const iconPath = await invoke<string>("get_tray_icon_path")
+
     const menu = await Menu.new({
       items: [
         { id: "dictation", text: "Start / stop dictation", action: () => emit("toggle_dictation") },
-        { id: "show", text: "Show VoxScribe", action: () => getCurrentWindow().show().then(() => getCurrentWindow().setFocus()) },
-        { id: "quit", text: "Quit VoxScribe", action: () => import("@tauri-apps/api/core").then(({ invoke }) => invoke("exit_app")) },
+        {
+          id: "show",
+          text: "Show VoxScribe",
+          action: () => {
+            const win = getCurrentWindow()
+            win.show().then(() => win.setFocus()).catch(() => {})
+          },
+        },
+        { id: "quit", text: "Quit VoxScribe", action: () => invoke("exit_app") },
       ],
     })
 
-    const tray = await TrayIcon.new({
-      id: "voxscribe",
-      icon: iconPath,
-      tooltip: "VoxScribe",
-      menu,
-      showMenuOnLeftClick: false,
-    })
-    trayRef = { setTooltip: (t) => tray.setTooltip(t) }
+    // Reuse the tray across webview reloads instead of adding a second icon.
+    let tray = await TrayIcon.getById("voxscribe")
+    if (tray) {
+      await tray.setMenu(menu)
+    } else {
+      const icon = await defaultWindowIcon()
+      tray = await TrayIcon.new({
+        id: "voxscribe",
+        icon: icon ?? undefined,
+        tooltip: "VoxScribe",
+        menu,
+        showMenuOnLeftClick: true,
+      })
+    }
+    const t = tray
+    trayRef = { setTooltip: (text) => t.setTooltip(text) }
   } catch (e) {
-    console.warn("Tray init failed (not in Tauri?):", e)
+    console.warn("Tray init failed:", e)
   }
 }
