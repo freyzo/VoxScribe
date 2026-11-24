@@ -5,13 +5,11 @@ import { AppSidebar, type PageId } from "@/components/app-sidebar"
 import { HomePage } from "@/components/home-page"
 import { DictionaryPage, type DictionaryWord } from "@/components/dictionary-page"
 import { StylePage } from "@/components/style-page"
-import { ModelsPage } from "@/components/models-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
-import type { HistoryEntry, SourceLanguage } from "@/lib/types"
-import type { EditMode, Tone } from "@/lib/text-edit"
+import { SOURCE_LANGUAGE, type HistoryEntry, type SourceLanguage } from "@/lib/types"
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "@/lib/settings"
 import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd, dbHistoryDelete, parseDbTimestamp, type DbHistoryEntry } from "@/lib/db"
 import { useDictation, type DictationResult } from "@/hooks/use-dictation"
-import { SOURCE_LANGUAGE } from "@/lib/types"
 
 const LOCAL_ID_PREFIX = "local-"
 
@@ -40,13 +38,17 @@ export default function FlowApp() {
   // Dictionary state
   const [words, setWords] = useState<DictionaryWord[]>([])
 
-  // Style settings
-  const [editMode, setEditMode] = useState<EditMode>("light")
-  const [tone, setTone] = useState<Tone>("professional")
-  const [customPrompt, setCustomPrompt] = useState("")
-  const [sttModel, setSttModel] = useState("whisper-tiny")
-  const [llmModel, setLlmModel] = useState("phi-3-mini")
-  const [editStrength, setEditStrength] = useState(50)
+  // Style settings, persisted in localStorage. null until loaded so we don't preload the wrong model.
+  const [storedSettings, setStoredSettings] = useState<Settings | null>(null)
+  const settings = storedSettings ?? DEFAULT_SETTINGS
+  useEffect(() => setStoredSettings(loadSettings()), [])
+
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setStoredSettings((prev) => ({ ...(prev ?? DEFAULT_SETTINGS), ...patch }))
+  }, [])
+  useEffect(() => {
+    if (storedSettings) saveSettings(storedSettings)
+  }, [storedSettings])
 
   // Load dictionary + history from SQLite on mount
   useEffect(() => {
@@ -111,9 +113,9 @@ export default function FlowApp() {
   }, [])
 
   const dictation = useDictation({
-    sttModel,
-    editMode,
-    tone,
+    sttModel: storedSettings?.sttModel ?? null,
+    editMode: settings.editMode,
+    tone: settings.tone,
     dictionaryWords: words.map((w) => w.word),
     onResult: handleResult,
   })
@@ -128,7 +130,7 @@ export default function FlowApp() {
           <HomePage
             dictation={dictation}
             history={history}
-            sttModel={sttModel}
+            sttModel={settings.sttModel}
             onDeleteHistory={handleDeleteHistory}
           />
         )}
@@ -142,29 +144,7 @@ export default function FlowApp() {
         )}
 
         {activePage === "style" && (
-          <StylePage
-            editMode={editMode}
-            onEditModeChange={setEditMode}
-            tone={tone}
-            onToneChange={setTone}
-            customPrompt={customPrompt}
-            onCustomPromptChange={setCustomPrompt}
-            sttModel={sttModel}
-            onSttModelChange={setSttModel}
-            llmModel={llmModel}
-            onLlmModelChange={setLlmModel}
-            editStrength={editStrength}
-            onEditStrengthChange={setEditStrength}
-          />
-        )}
-
-        {activePage === "models" && (
-          <ModelsPage
-            sttModel={sttModel}
-            onSttModelChange={setSttModel}
-            llmModel={llmModel}
-            onLlmModelChange={setLlmModel}
-          />
+          <StylePage settings={settings} onChange={updateSettings} />
         )}
         </div>
       </main>

@@ -18,7 +18,8 @@ export interface DictationResult {
 }
 
 interface DictationOptions {
-  sttModel: string
+  /** null until settings are loaded; nothing is preloaded before that. */
+  sttModel: string | null
   editMode: EditMode
   tone: Tone
   dictionaryWords: string[]
@@ -63,6 +64,7 @@ export function useDictation(options: DictationOptions) {
     try {
       if (!samples || samples.length === 0) return
       const { sttModel, editMode, tone, dictionaryWords, onResult } = optionsRef.current
+      if (!sttModel) return
       let rawText: string
       try {
         rawText = collapseRepetition(await transcribeInWorker(sttModel, samples))
@@ -118,6 +120,7 @@ export function useDictation(options: DictationOptions) {
 
   // Preload the speech model so the first dictation is fast.
   useEffect(() => {
+    if (!options.sttModel) return
     let cancelled = false
     preloadTauriInject()
     setModelStatus("loading")
