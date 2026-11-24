@@ -8,7 +8,7 @@ import { StylePage } from "@/components/style-page"
 import { ModelsPage } from "@/components/models-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
 import type { HistoryEntry, SourceLanguage } from "@/lib/types"
-import type { EditMode, Tone } from "@/hooks/use-transcription"
+import type { EditMode, Tone } from "@/lib/text-edit"
 import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList } from "@/lib/db"
 
 export default function FlowApp() {

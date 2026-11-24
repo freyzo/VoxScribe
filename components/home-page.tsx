@@ -15,6 +15,7 @@ import {
 } from "@/lib/transcription-worker-client"
 import { injectTextIntoActiveApp, preloadTauriInject, isRunningInTauri } from "@/lib/inject-text"
 import { dbHistoryAdd } from "@/lib/db"
+import { collapseRepetition } from "@/lib/text-edit"
 
 interface HomePageProps {
   history: HistoryEntry[]
@@ -126,7 +127,7 @@ export function HomePage({
         setProcessingStep("transcribing")
         let finalText: string
         try {
-          finalText = await transcribeInWorker(resolvedSttModel, audio)
+          finalText = collapseRepetition(await transcribeInWorker(resolvedSttModel, audio))
         } catch (err) {
           console.error("Transcription failed:", err)
           setProcessingError(err instanceof Error ? err.message : "Transcription failed")
