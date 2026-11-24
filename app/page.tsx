@@ -9,9 +9,22 @@ import { ModelsPage } from "@/components/models-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
 import type { HistoryEntry, SourceLanguage } from "@/lib/types"
 import type { EditMode, Tone } from "@/lib/text-edit"
-import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd } from "@/lib/db"
+import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd, dbHistoryDelete, parseDbTimestamp, type DbHistoryEntry } from "@/lib/db"
 import { useDictation, type DictationResult } from "@/hooks/use-dictation"
 import { SOURCE_LANGUAGE } from "@/lib/types"
+
+const LOCAL_ID_PREFIX = "local-"
+
+function historyFromDb(r: DbHistoryEntry): HistoryEntry {
+  return {
+    id: String(r.id),
+    rawText: r.rawText,
+    editedText: r.editedText,
+    editMode: r.editMode,
+    timestamp: parseDbTimestamp(r.timestamp),
+    sourceLanguage: r.sourceLanguage as SourceLanguage,
+  }
+}
 
 export default function FlowApp() {
   const [activePage, setActivePage] = useState<PageId>("home")
@@ -44,25 +57,14 @@ export default function FlowApp() {
             id: String(r.id),
             word: r.word,
             type: r.type as "manual" | "learned",
-            createdAt: new Date(r.createdAt),
+            createdAt: parseDbTimestamp(r.createdAt),
           }))
         )
       })
       .catch(() => {}) // not in Tauri — keep empty
 
     dbHistoryList(200)
-      .then((rows) => {
-        setHistory(
-          rows.map((r) => ({
-            id: String(r.id),
-            rawText: r.rawText,
-            editedText: r.editedText,
-            editMode: r.editMode as EditMode,
-            timestamp: new Date(r.timestamp),
-            sourceLanguage: r.sourceLanguage as SourceLanguage,
-          }))
-        )
-      })
+      .then((rows) => setHistory(rows.map(historyFromDb)))
       .catch(() => {})
   }, [])
 
@@ -88,17 +90,28 @@ export default function FlowApp() {
     dbDictDelete(Number(id)).catch(() => {})
   }, [])
 
-  const handleResult = useCallback(({ rawText, editedText, editMode }: DictationResult) => {
-    const tempId = crypto.randomUUID()
-    setHistory((prev) => [
-      { id: tempId, rawText, editedText, editMode, timestamp: new Date(), sourceLanguage: SOURCE_LANGUAGE },
-      ...prev,
-    ])
-    dbHistoryAdd(rawText, editedText, editMode, SOURCE_LANGUAGE)
-      .then((row) => {
-        setHistory((prev) => prev.map((h) => (h.id === tempId ? { ...h, id: String(row.id) } : h)))
-      })
-      .catch(() => {})
+  const handleResult = useCallback(async ({ rawText, editedText, editMode }: DictationResult) => {
+    // Wait for the DB id so the entry can be deleted right away.
+    let entry: HistoryEntry
+    try {
+      entry = historyFromDb(await dbHistoryAdd(rawText, editedText, editMode, SOURCE_LANGUAGE))
+    } catch {
+      // Not in Tauri: keep it in memory only.
+      entry = {
+        id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`,
+        rawText,
+        editedText,
+        editMode,
+        timestamp: new Date(),
+        sourceLanguage: SOURCE_LANGUAGE,
+      }
+    }
+    setHistory((prev) => [entry, ...prev])
+  }, [])
+
+  const handleDeleteHistory = useCallback((id: string) => {
+    setHistory((prev) => prev.filter((h) => h.id !== id))
+    if (!id.startsWith(LOCAL_ID_PREFIX)) dbHistoryDelete(Number(id)).catch(() => {})
   }, [])
 
   const dictation = useDictation({
@@ -116,7 +129,12 @@ export default function FlowApp() {
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {activePage === "home" && (
-          <HomePage dictation={dictation} history={history} sttModel={sttModel} />
+          <HomePage
+            dictation={dictation}
+            history={history}
+            sttModel={sttModel}
+            onDeleteHistory={handleDeleteHistory}
+          />
         )}
 
         {activePage === "dictionary" && (

@@ -13,6 +13,15 @@ async function getInvoke() {
   return (await invokePromise).invoke
 }
 
+/**
+ * Parse a timestamp from SQLite. New rows are ISO 8601 UTC ("...Z"); older rows used
+ * datetime('now') ("YYYY-MM-DD HH:MM:SS", UTC without a zone marker), so treat those as UTC too.
+ */
+export function parseDbTimestamp(value: string): Date {
+  const hasZone = /(?:[zZ]|[+-]\d\d:?\d\d)$/.test(value)
+  return new Date(hasZone ? value : value.replace(" ", "T") + "Z")
+}
+
 // --- Dictionary types ---
 export interface DbDictionaryWord {
   id: number
