@@ -12,54 +12,76 @@ fn exit_app() {
 }
 
 /// Paste the given text into the currently focused app (Notes, Terminal, etc.)
-/// by copying to clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
-/// Hides our window before pasting so the target app (e.g. Notes) gets the paste, then shows again.
+/// by copying it to the clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
+/// Our window is hidden first so the previously focused app receives the paste.
+/// Async so the webview and main thread are not blocked while we wait for focus.
 #[tauri::command]
-fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
-  use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
   if text.is_empty() {
     return Ok(());
   }
+  tauri::async_runtime::spawn_blocking(move || inject_text_blocking(app, text))
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn inject_text_blocking(app: tauri::AppHandle, text: String) -> Result<(), String> {
   let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
   let saved = clipboard.get_text().ok();
   clipboard.set_text(text.clone()).map_err(|e| e.to_string())?;
-  thread::sleep(Duration::from_millis(5));
 
-  // Hide our window so the app that had focus (e.g. Notes) gets it back and receives the paste.
-  let main = app
-    .get_webview_window("main")
-    .or_else(|| app.webview_windows().into_keys().next().and_then(|k| app.get_webview_window(&k)));
+  let main = app.get_webview_window("main");
   let was_visible = main.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
-  if let Some(ref win) = main {
+  if let Some(win) = &main {
     let _ = win.hide();
-    thread::sleep(Duration::from_millis(15));
   }
+  // Give macOS time to hand focus back to the previous app.
+  thread::sleep(Duration::from_millis(100));
 
+  // Synthesize the keystrokes on the main thread (macOS keyboard-layout APIs require it).
+  let (tx, rx) = std::sync::mpsc::channel();
+  app
+    .run_on_main_thread(move || {
+      let _ = tx.send(send_paste_shortcut());
+    })
+    .map_err(|e| e.to_string())?;
+  let paste_result = rx.recv().map_err(|e| e.to_string())?;
+
+  // Restore the previous clipboard (and our window) only after the target app has read the paste.
+  thread::spawn(move || {
+    thread::sleep(Duration::from_millis(400));
+    if let Some(previous) = saved {
+      if let Ok(mut cb) = arboard::Clipboard::new() {
+        // Don't clobber something the user copied in the meantime.
+        if cb.get_text().ok().as_deref() == Some(text.as_str()) {
+          let _ = cb.set_text(previous);
+        }
+      }
+    }
+    if was_visible {
+      if let Some(win) = main {
+        let _ = win.show();
+      }
+    }
+  });
+  paste_result
+}
+
+fn send_paste_shortcut() -> Result<(), String> {
+  use enigo::{Direction, Enigo, Key, Keyboard, Settings};
   let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
   #[cfg(target_os = "macos")]
   let modifier = Key::Meta;
   #[cfg(not(target_os = "macos"))]
   let modifier = Key::Control;
 
-  // Tight delays — just enough for macOS to register keystrokes (enigo#201)
+  // Small delays so macOS registers the modifier (enigo#201). Always release the modifier.
   enigo.key(modifier, Direction::Press).map_err(|e| e.to_string())?;
   thread::sleep(Duration::from_millis(10));
-  enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string())?;
+  let click = enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string());
   thread::sleep(Duration::from_millis(5));
-  enigo.key(modifier, Direction::Release).map_err(|e| e.to_string())?;
-  thread::sleep(Duration::from_millis(10));
-  if let Some(restore) = saved {
-    let _ = clipboard.set_text(restore);
-  }
-
-  // Re-show after a short delay so the paste lands in the target app
-  if was_visible {
-    if let Some(ref win) = main {
-      thread::sleep(Duration::from_millis(50));
-      let _ = win.show();
-    }
-  }
-  Ok(())
+  let release = enigo.key(modifier, Direction::Release).map_err(|e| e.to_string());
+  click.and(release)
 }
 
 // --- Dictionary commands ---
