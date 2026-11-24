@@ -1,0 +1,198 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import { listen } from "@tauri-apps/api/event"
+import { useAudioEngine } from "@/hooks/use-audio-engine"
+import { preloadWorker, transcribeInWorker } from "@/lib/transcription-worker-client"
+import { injectTextIntoActiveApp, preloadTauriInject } from "@/lib/inject-text"
+import { setTrayRecording } from "@/lib/tray"
+import { applyDictionary, applyEdit, collapseRepetition, type EditMode, type Tone } from "@/lib/text-edit"
+
+export type DictationPhase = "idle" | "starting" | "recording" | "processing"
+export type ModelStatus = "loading" | "ready" | "error"
+
+export interface DictationResult {
+  rawText: string
+  editedText: string
+  editMode: EditMode
+}
+
+interface DictationOptions {
+  sttModel: string
+  editMode: EditMode
+  tone: Tone
+  dictionaryWords: string[]
+  onResult: (result: DictationResult) => void
+}
+
+/**
+ * App-wide dictation controller. Mounted once at the app root so the hotkey
+ * works on every page and recording survives page navigation.
+ */
+export function useDictation(options: DictationOptions) {
+  const { audioLevels, duration, error: audioError, startRecording, stopRecording, getAudioData } = useAudioEngine()
+
+  const [phase, setPhaseState] = useState<DictationPhase>("idle")
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [lastText, setLastText] = useState("")
+  const [modelStatus, setModelStatus] = useState<ModelStatus>("loading")
+  const [modelError, setModelError] = useState<string | null>(null)
+
+  // Latest settings, read at stop time so changes never go stale.
+  const optionsRef = useRef(options)
+  optionsRef.current = options
+
+  const phaseRef = useRef<DictationPhase>("idle")
+  const stopRequestedRef = useRef(false)
+  const setPhase = useCallback((next: DictationPhase) => {
+    phaseRef.current = next
+    setPhaseState(next)
+  }, [])
+
+  const stop = useCallback(async () => {
+    if (phaseRef.current === "starting") {
+      // Key released while the mic was still starting; stop as soon as it is up.
+      stopRequestedRef.current = true
+      return
+    }
+    if (phaseRef.current !== "recording") return
+    setPhase("processing")
+    stopRecording()
+    const samples = getAudioData()
+    try {
+      if (!samples || samples.length === 0) return
+      const { sttModel, editMode, tone, dictionaryWords, onResult } = optionsRef.current
+      let rawText: string
+      try {
+        rawText = collapseRepetition(await transcribeInWorker(sttModel, samples))
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Transcription failed")
+        return
+      }
+      if (!rawText) {
+        setNotice("No speech detected.")
+        return
+      }
+      const editedText = applyDictionary(applyEdit(rawText, editMode, tone), dictionaryWords)
+      setLastText(editedText)
+      onResult({ rawText, editedText, editMode })
+
+      const result = await injectTextIntoActiveApp(editedText)
+      if (!result.ok) setError(result.message ?? "Failed to type into active app")
+      else if (result.message) setNotice(result.message)
+    } finally {
+      setPhase("idle")
+    }
+  }, [setPhase, stopRecording, getAudioData])
+
+  const start = useCallback(async () => {
+    if (phaseRef.current !== "idle") return
+    stopRequestedRef.current = false
+    setPhase("starting")
+    setError(null)
+    setNotice(null)
+    const ok = await startRecording()
+    if (!ok) {
+      setPhase("idle")
+      return
+    }
+    setPhase("recording")
+    if (stopRequestedRef.current) await stop()
+  }, [setPhase, startRecording, stop])
+
+  const toggle = useCallback(() => {
+    if (phaseRef.current === "idle") return start()
+    return stop()
+  }, [start, stop])
+
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 4000)
+    return () => clearTimeout(t)
+  }, [notice])
+
+  useEffect(() => {
+    setTrayRecording(phase === "recording")
+  }, [phase])
+
+  // Preload the speech model so the first dictation is fast.
+  useEffect(() => {
+    let cancelled = false
+    preloadTauriInject()
+    setModelStatus("loading")
+    setModelError(null)
+    preloadWorker(options.sttModel)
+      .then(() => {
+        if (!cancelled) setModelStatus("ready")
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setModelStatus("error")
+        setModelError(err instanceof Error ? err.message : String(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [options.sttModel])
+
+  // In-window hotkey: hold Ctrl+D to record, release to stop.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.key.toLowerCase() !== "d" || e.repeat) return
+      const target = e.target as HTMLElement
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return
+      e.preventDefault()
+      start()
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (phaseRef.current !== "recording" && phaseRef.current !== "starting") return
+      if (e.key.toLowerCase() === "d" || e.key === "Control") {
+        e.preventDefault()
+        stop()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    window.addEventListener("keyup", onKeyUp)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("keyup", onKeyUp)
+    }
+  }, [start, stop])
+
+  // Global hotkey (Rust emits start/stop on press/release) and tray toggle.
+  useEffect(() => {
+    let cancelled = false
+    const unlisteners: (() => void)[] = []
+    const subscribe = async (event: string, handler: () => void) => {
+      const unlisten = await listen(event, handler)
+      if (cancelled) unlisten()
+      else unlisteners.push(unlisten)
+    }
+    Promise.all([
+      subscribe("start_dictation", () => void start()),
+      subscribe("stop_dictation", () => void stop()),
+      subscribe("toggle_dictation", () => void toggle()),
+    ]).catch(() => {
+      // Not running in Tauri
+    })
+    return () => {
+      cancelled = true
+      unlisteners.forEach((u) => u())
+    }
+  }, [start, stop, toggle])
+
+  return {
+    phase,
+    audioLevels,
+    duration,
+    error: error ?? audioError,
+    notice,
+    lastText,
+    modelStatus,
+    modelError,
+    toggle,
+  }
+}
+
+export type Dictation = ReturnType<typeof useDictation>

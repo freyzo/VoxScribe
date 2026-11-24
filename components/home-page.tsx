@@ -1,242 +1,22 @@
 "use client"
 
-import { useState, useCallback, useEffect, useRef } from "react"
-import { useAudioEngine } from "@/hooks/use-audio-engine"
-import { useLocalTranscription } from "@/hooks/use-local-transcription"
+import { useState } from "react"
 import { WaveformVisualizer } from "@/components/waveform-visualizer"
-import { SOURCE_LANGUAGE, type HistoryEntry } from "@/lib/types"
+import type { HistoryEntry } from "@/lib/types"
+import type { Dictation } from "@/hooks/use-dictation"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { X, Clock, Copy, Check, Keyboard } from "lucide-react"
-import { listen } from "@tauri-apps/api/event"
-import { setTrayRecording } from "@/lib/tray"
-import {
-  transcribeInWorker,
-  preloadWorker,
-} from "@/lib/transcription-worker-client"
-import { injectTextIntoActiveApp, preloadTauriInject, isRunningInTauri } from "@/lib/inject-text"
-import { dbHistoryAdd } from "@/lib/db"
-import { collapseRepetition } from "@/lib/text-edit"
 
 interface HomePageProps {
+  dictation: Dictation
   history: HistoryEntry[]
-  setHistory: React.Dispatch<React.SetStateAction<HistoryEntry[]>>
   sttModel: string
-  dictionaryWords?: { word: string }[]
 }
 
-/** Apply dictionary replacements (e.g. "Whispr -> Wispr" entries) */
-function applyDictionary(text: string, words: { word: string }[]): string {
-  let result = text
-  for (const { word } of words) {
-    // Support "from -> to" syntax
-    const arrow = word.indexOf("->")
-    if (arrow !== -1) {
-      const from = word.slice(0, arrow).trim()
-      const to = word.slice(arrow + 2).trim()
-      if (from && to) {
-        result = result.replace(new RegExp(`\\b${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, "gi"), to)
-      }
-    }
-  }
-  return result
-}
-
-export function HomePage({
-  history,
-  setHistory,
-  sttModel,
-  dictionaryWords = [],
-}: HomePageProps) {
-  const resolvedSttModel = sttModel === "whisper-small" ? "whisper-small" : "whisper-tiny"
-
-  const {
-    recordingState,
-    audioLevel,
-    audioLevels,
-    duration,
-    error: audioError,
-    startRecording,
-    stopRecording,
-    getAudioData,
-    endProcessing,
-  } = useAudioEngine()
-
-  const {
-    rawText,
-    editedText,
-    interimText,
-    editMode,
-    startTranscription,
-    stopTranscription,
-    processEdit,
-    clearTranscript,
-    setRawText,
-    isModelLoading,
-    modelError,
-  } = useLocalTranscription(resolvedSttModel)
-
+export function HomePage({ dictation, history, sttModel }: HomePageProps) {
+  const { phase, audioLevels, duration, error, notice, lastText, modelStatus, modelError } = dictation
   const [showBanner, setShowBanner] = useState(true)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [processingStep, setProcessingStep] = useState<"transcribing" | "editing" | null>(null)
-  const [processingError, setProcessingError] = useState<string | null>(null)
-  const [injectStatus, setInjectStatus] = useState<string | null>(null)
-
-  // Guards
-  const busyRef = useRef(false)
-  const recordingStateRef = useRef(recordingState)
-  recordingStateRef.current = recordingState
-
-  useEffect(() => {
-    setTrayRecording(recordingState === "recording")
-  }, [recordingState])
-
-  useEffect(() => {
-    preloadTauriInject()
-    // Preload worker + Whisper model so first dictation is instant
-    preloadWorker(resolvedSttModel).catch(() => {})
-  }, [resolvedSttModel])
-
-  const doStart = useCallback(async () => {
-    if (busyRef.current || recordingStateRef.current !== "idle") return
-    if (isModelLoading) return
-    busyRef.current = true
-    try {
-      clearTranscript()
-      setProcessingError(null)
-      setInjectStatus(null)
-      startTranscription()
-      await startRecording()
-    } catch (error) {
-      console.error("Failed to start recording:", error)
-      setProcessingError(error instanceof Error ? error.message : "Failed to start recording")
-    } finally {
-      busyRef.current = false
-    }
-  }, [isModelLoading, clearTranscript, startTranscription, startRecording])
-
-  const doStop = useCallback(async () => {
-    if (busyRef.current || recordingStateRef.current !== "recording") return
-    busyRef.current = true
-    try {
-      stopRecording()
-      const audio = getAudioData()
-      stopTranscription()
-      setProcessingError(null)
-
-      if (audio && audio.length > 0) {
-        setProcessingStep("transcribing")
-        let finalText: string
-        try {
-          finalText = collapseRepetition(await transcribeInWorker(resolvedSttModel, audio))
-        } catch (err) {
-          console.error("Transcription failed:", err)
-          setProcessingError(err instanceof Error ? err.message : "Transcription failed")
-          return
-        }
-
-        if (finalText) {
-          // Apply dictionary replacements before editing
-          finalText = applyDictionary(finalText, dictionaryWords)
-          setRawText(finalText)
-          setProcessingStep("editing")
-          const edited = await processEdit(finalText)
-
-          // Persist to SQLite, use DB id if available
-          const tempId = crypto.randomUUID()
-          const entry = {
-            id: tempId,
-            rawText: finalText,
-            editedText: edited,
-            editMode,
-            timestamp: new Date(),
-            sourceLanguage: SOURCE_LANGUAGE,
-          }
-          setHistory((prev) => [entry, ...prev])
-          dbHistoryAdd(finalText, edited, editMode, SOURCE_LANGUAGE)
-            .then((row) => {
-              setHistory((prev) =>
-                prev.map((h) => (h.id === tempId ? { ...h, id: String(row.id) } : h))
-              )
-            })
-            .catch(() => {})
-
-          console.log("[VoxScribe] Injecting text into active app:", edited.slice(0, 50))
-          const result = await injectTextIntoActiveApp(edited)
-          console.log("[VoxScribe] Inject result:", result)
-          if (!result.ok) {
-            setProcessingError(result.message ?? "Failed to type into active app")
-          } else if (result.message) {
-            setInjectStatus(result.message)
-            setTimeout(() => setInjectStatus(null), 4000)
-          }
-        }
-      }
-    } finally {
-      setProcessingStep(null)
-      endProcessing()
-      busyRef.current = false
-      // Don't terminate worker — keep model in memory for instant next dictation
-    }
-  }, [
-    resolvedSttModel,
-    stopRecording,
-    getAudioData,
-    stopTranscription,
-    processEdit,
-    editMode,
-    setRawText,
-    setHistory,
-    endProcessing,
-  ])
-
-  // Keyboard: hold Ctrl+D to record, release to stop
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key === "d" && !e.repeat) {
-        const target = e.target as HTMLElement
-        if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return
-        e.preventDefault()
-        doStart()
-      }
-    }
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (recordingStateRef.current !== "recording") return
-      if (e.key === "d" || e.key === "D" || e.key === "Control") {
-        e.preventDefault()
-        doStop()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    window.addEventListener("keyup", handleKeyUp)
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown)
-      window.removeEventListener("keyup", handleKeyUp)
-    }
-  }, [doStart, doStop])
-
-  // Tauri global shortcut events
-  useEffect(() => {
-    let unlistenStart: (() => void) | null = null
-    let unlistenStop: (() => void) | null = null
-
-    const setup = async () => {
-      try {
-        unlistenStart = await listen("start_dictation", () => {
-          if (recordingStateRef.current === "idle") doStart()
-          else if (recordingStateRef.current === "recording") doStop()
-        })
-        unlistenStop = await listen("stop_dictation", () => {
-          if (recordingStateRef.current === "recording") doStop()
-        })
-      } catch {
-        // Not in Tauri
-      }
-    }
-    setup()
-    return () => { unlistenStart?.(); unlistenStop?.() }
-  }, [doStart, doStop])
 
   const handleCopy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text)
@@ -264,7 +44,7 @@ export function HomePage({
     return groups
   }, {})
 
-  const isRecording = recordingState === "recording"
+  const isRecording = phase === "recording"
 
   return (
     <ScrollArea className="h-full min-h-0 flex-1">
@@ -298,12 +78,12 @@ export function HomePage({
                   <Keyboard className="size-4 text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">Text is typed into the focused app when you stop.</span>
                 </div>
-                {isModelLoading && (
+                {modelStatus === "loading" && (
                   <p className="text-xs text-blue-400">
-                    Loading {sttModel} model...
+                    Loading {sttModel} model (the first run downloads it from Hugging Face)...
                   </p>
                 )}
-                {modelError && (
+                {modelStatus === "error" && modelError && (
                   <p className="text-xs text-red-400">
                     Model error: {modelError}
                   </p>
@@ -311,15 +91,13 @@ export function HomePage({
                 <div className="flex items-center gap-4 pt-2">
                   <div className="flex flex-col gap-2">
                     <span className="text-sm font-medium text-foreground">
-                      {recordingState === "idle"
-                        ? isModelLoading ? "Loading model..." : "Press Ctrl+D to start"
-                        : isRecording
-                          ? "Listening... (release Ctrl+D to stop)"
-                          : processingStep === "transcribing"
-                            ? "Transcribing..."
-                            : processingStep === "editing"
-                              ? "Editing..."
-                              : "Processing..."}
+                      {phase === "idle"
+                        ? "Hold Ctrl+D to start"
+                        : phase === "starting"
+                          ? "Starting microphone..."
+                          : isRecording
+                            ? "Listening... (release Ctrl+D to stop)"
+                            : "Transcribing..."}
                     </span>
                     {isRecording && (
                       <span className="text-xs text-muted-foreground font-mono">
@@ -341,41 +119,29 @@ export function HomePage({
           </div>
         )}
 
-        {/* Inject status */}
-        {injectStatus && (
+        {/* Status */}
+        {notice && (
           <div className="mt-4 rounded-lg border border-green-500/30 bg-green-500/5 px-4 py-2">
-            <p className="text-xs text-green-400">{injectStatus}</p>
+            <p className="text-xs text-green-400">{notice}</p>
           </div>
         )}
 
         {/* Error display */}
-        {(audioError || processingError) && (
+        {error && (
           <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-            <p className="text-sm text-destructive whitespace-pre-line">{processingError ?? audioError}</p>
+            <p className="text-sm text-destructive whitespace-pre-line">{error}</p>
           </div>
         )}
 
-        {/* Interim transcription */}
-        {(interimText || (rawText && isRecording)) && (
-          <div className="mt-4 max-h-48 overflow-y-auto rounded-lg border border-border bg-card p-4">
-            <p className="text-sm leading-relaxed text-foreground">
-              {rawText}
-              {interimText && (
-                <span className="text-muted-foreground italic">{interimText}</span>
-              )}
-            </p>
-          </div>
-        )}
-
-        {/* Latest edited text */}
-        {editedText && !isRecording && (
+        {/* Latest text */}
+        {lastText && phase === "idle" && (
           <div className="mt-4 flex max-h-48 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4">
             <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-relaxed text-foreground">{editedText}</p>
+                <p className="text-sm leading-relaxed text-foreground">{lastText}</p>
               </div>
               <button
-                onClick={() => handleCopy(editedText, "latest")}
+                onClick={() => handleCopy(lastText, "latest")}
                 className="shrink-0 text-muted-foreground hover:text-foreground"
                 aria-label="Copy text"
               >

@@ -24,7 +24,7 @@ export async function initTray(): Promise<void> {
     const iconPath = await invoke<string>("get_tray_icon_path")
     const menu = await Menu.new({
       items: [
-        { id: "dictation", text: "Dictation: hold Ctrl+D to record, release to stop", action: () => emit("start_dictation") },
+        { id: "dictation", text: "Start / stop dictation", action: () => emit("toggle_dictation") },
         { id: "show", text: "Show VoxScribe", action: () => getCurrentWindow().show().then(() => getCurrentWindow().setFocus()) },
         { id: "quit", text: "Quit VoxScribe", action: () => import("@tauri-apps/api/core").then(({ invoke }) => invoke("exit_app")) },
       ],

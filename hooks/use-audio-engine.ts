@@ -2,26 +2,20 @@
 
 import { useState, useRef, useCallback, useEffect } from "react"
 
-export type RecordingState = "idle" | "recording" | "processing" | "transcribing" | "editing"
-
 export interface AudioEngineState {
-  recordingState: RecordingState
-  audioLevel: number
   audioLevels: number[]
   duration: number
   error: string | null
 }
 
 export interface AudioEngineActions {
-  startRecording: () => Promise<void>
+  /** Resolves true once the mic is capturing, false if it could not start. */
+  startRecording: () => Promise<boolean>
   stopRecording: () => void
   getAudioData: () => Float32Array | null
-  endProcessing: () => void
 }
 
 export function useAudioEngine(): AudioEngineState & AudioEngineActions {
-  const [recordingState, setRecordingState] = useState<RecordingState>("idle")
-  const [audioLevel, setAudioLevel] = useState(0)
   const [audioLevels, setAudioLevels] = useState<number[]>(Array(64).fill(0))
   const [duration, setDuration] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -42,15 +36,6 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
     const dataArray = new Uint8Array(analyser.frequencyBinCount)
     analyser.getByteFrequencyData(dataArray)
 
-    // Calculate RMS level
-    let sum = 0
-    for (let i = 0; i < dataArray.length; i++) {
-      const normalized = dataArray[i] / 255
-      sum += normalized * normalized
-    }
-    const rms = Math.sqrt(sum / dataArray.length)
-    setAudioLevel(rms)
-
     // Extract frequency bands for waveform visualization
     const bands = 64
     const bandSize = Math.floor(dataArray.length / bands)
@@ -67,7 +52,7 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
     animationFrameRef.current = requestAnimationFrame(updateLevels)
   }, [])
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (): Promise<boolean> => {
     try {
       setError(null)
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -106,7 +91,6 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
 
       startTimeRef.current = Date.now()
       setDuration(0)
-      setRecordingState("recording")
 
       // Start level monitoring
       updateLevels()
@@ -115,9 +99,10 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
       durationIntervalRef.current = setInterval(() => {
         setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000))
       }, 100)
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to access microphone")
-      setRecordingState("idle")
+      return false
     }
   }, [updateLevels])
 
@@ -153,9 +138,7 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
     }
 
     analyserRef.current = null
-    setAudioLevel(0)
     setAudioLevels(Array(64).fill(0))
-    setRecordingState("processing")
   }, [])
 
   const getAudioData = useCallback((): Float32Array | null => {
@@ -173,10 +156,6 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
     }
     audioChunksRef.current = []
     return result
-  }, [])
-
-  const endProcessing = useCallback(() => {
-    setRecordingState("idle")
   }, [])
 
   // Cleanup on unmount
@@ -198,14 +177,11 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   }, [])
 
   return {
-    recordingState,
-    audioLevel,
     audioLevels,
     duration,
     error,
     startRecording,
     stopRecording,
     getAudioData,
-    endProcessing,
   }
 }
