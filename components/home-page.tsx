@@ -5,15 +5,28 @@ import { WaveformVisualizer } from "@/components/waveform-visualizer"
 import type { HistoryEntry } from "@/lib/types"
 import type { Dictation } from "@/hooks/use-dictation"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { X, Clock, Copy, Check, Keyboard } from "lucide-react"
+import { X, Clock, Copy, Check, Keyboard, Trash2 } from "lucide-react"
 
 interface HomePageProps {
   dictation: Dictation
   history: HistoryEntry[]
   sttModel: string
+  onDeleteHistory: (id: string) => void
 }
 
-export function HomePage({ dictation, history, sttModel }: HomePageProps) {
+function startOfDay(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+/** Group label by local calendar day ("TODAY", "YESTERDAY", or the date). */
+function dayLabel(date: Date, now: Date): string {
+  const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000)
+  if (diffDays === 0) return "TODAY"
+  if (diffDays === 1) return "YESTERDAY"
+  return date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }).toUpperCase()
+}
+
+export function HomePage({ dictation, history, sttModel, onDeleteHistory }: HomePageProps) {
   const { phase, audioLevels, duration, error, notice, lastText, modelStatus, modelError } = dictation
   const [showBanner, setShowBanner] = useState(true)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -25,19 +38,9 @@ export function HomePage({ dictation, history, sttModel }: HomePageProps) {
   }
 
   // Group history by date
+  const now = new Date()
   const groupedHistory = history.reduce<Record<string, HistoryEntry[]>>((groups, entry) => {
-    const now = new Date()
-    const entryDate = new Date(entry.timestamp)
-    const diffDays = Math.floor((now.getTime() - entryDate.getTime()) / (1000 * 60 * 60 * 24))
-
-    let label: string
-    if (diffDays === 0) {
-      label = "TODAY"
-    } else if (diffDays === 1) {
-      label = "YESTERDAY"
-    } else {
-      label = entryDate.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }).toUpperCase()
-    }
+    const label = dayLabel(new Date(entry.timestamp), now)
 
     if (!groups[label]) groups[label] = []
     groups[label].push(entry)
@@ -185,6 +188,13 @@ export function HomePage({ dictation, history, sttModel }: HomePageProps) {
                               className="shrink-0 text-muted-foreground hover:text-foreground"
                             >
                               {copiedId === entry.id ? <Check className="size-4" /> : <Copy className="size-4" />}
+                            </button>
+                            <button
+                              onClick={() => onDeleteHistory(entry.id)}
+                              className="shrink-0 text-muted-foreground hover:text-destructive"
+                              aria-label="Delete entry"
+                            >
+                              <Trash2 className="size-4" />
                             </button>
                           </div>
                         </div>
