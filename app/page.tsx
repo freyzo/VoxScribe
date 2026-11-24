@@ -9,7 +9,9 @@ import { ModelsPage } from "@/components/models-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
 import type { HistoryEntry, SourceLanguage } from "@/lib/types"
 import type { EditMode, Tone } from "@/lib/text-edit"
-import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList } from "@/lib/db"
+import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd } from "@/lib/db"
+import { useDictation, type DictationResult } from "@/hooks/use-dictation"
+import { SOURCE_LANGUAGE } from "@/lib/types"
 
 export default function FlowApp() {
   const [activePage, setActivePage] = useState<PageId>("home")
@@ -86,6 +88,27 @@ export default function FlowApp() {
     dbDictDelete(Number(id)).catch(() => {})
   }, [])
 
+  const handleResult = useCallback(({ rawText, editedText, editMode }: DictationResult) => {
+    const tempId = crypto.randomUUID()
+    setHistory((prev) => [
+      { id: tempId, rawText, editedText, editMode, timestamp: new Date(), sourceLanguage: SOURCE_LANGUAGE },
+      ...prev,
+    ])
+    dbHistoryAdd(rawText, editedText, editMode, SOURCE_LANGUAGE)
+      .then((row) => {
+        setHistory((prev) => prev.map((h) => (h.id === tempId ? { ...h, id: String(row.id) } : h)))
+      })
+      .catch(() => {})
+  }, [])
+
+  const dictation = useDictation({
+    sttModel,
+    editMode,
+    tone,
+    dictionaryWords: words.map((w) => w.word),
+    onResult: handleResult,
+  })
+
   return (
     <AppErrorBoundary>
       <main className="flex h-screen bg-background">
@@ -93,12 +116,7 @@ export default function FlowApp() {
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {activePage === "home" && (
-          <HomePage
-            history={history}
-            setHistory={setHistory}
-            sttModel={sttModel}
-            dictionaryWords={words}
-          />
+          <HomePage dictation={dictation} history={history} sttModel={sttModel} />
         )}
 
         {activePage === "dictionary" && (

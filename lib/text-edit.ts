@@ -153,3 +153,25 @@ export function applyEdit(text: string, mode: EditMode, tone: Tone): string {
   if (!text.trim() || mode === "raw") return text
   return mode === "light" ? applyLightEdit(text) : applyAggressiveRewrite(text, tone)
 }
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+/**
+ * Apply personal dictionary entries:
+ * - "from -> to" replaces every whole-word "from" with "to"
+ * - a plain word or phrase fixes its spelling/capitalization (e.g. "figma jam" -> "Figma Jam")
+ */
+export function applyDictionary(text: string, entries: string[]): string {
+  let result = text
+  for (const entry of entries) {
+    const arrow = entry.indexOf("->")
+    const from = (arrow === -1 ? entry : entry.slice(0, arrow)).trim()
+    const to = (arrow === -1 ? entry : entry.slice(arrow + 2)).trim()
+    if (!from || !to) continue
+    const pattern = escapeRegExp(from).replace(/\s+/g, "\\s+")
+    result = result.replace(new RegExp(`(^|[^\\w])${pattern}(?![\\w])`, "gi"), (_, prefix: string) => prefix + to)
+  }
+  return result
+}
