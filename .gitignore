@@ -12,4 +12,7 @@ node_modules/
 
 # Build / output
 out/
-src-tauri/target/
+src-tauri/target/*.tsbuildinfo
+
+# Large local media
+public/VoxScribe.mov
