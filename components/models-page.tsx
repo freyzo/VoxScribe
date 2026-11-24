@@ -31,22 +31,22 @@ export interface ModelEntry {
 
 const defaultModels: ModelEntry[] = [
   {
-    id: "whisper-tiny-multilingual",
-    name: "Whisper Tiny Multilingual",
+    id: "whisper-tiny",
+    name: "Whisper Tiny (English)",
     category: "stt",
     size: "75 MB",
-    description: "Fastest speech-to-text with multilingual support.",
+    description: "Fastest English speech-to-text.",
     speed: "Fast",
     ramRequired: "~1 GB",
     downloaded: true,
     active: true,
   },
   {
-    id: "whisper-small-multilingual",
-    name: "Whisper Small Multilingual",
+    id: "whisper-small",
+    name: "Whisper Small (English)",
     category: "stt",
     size: "466 MB",
-    description: "Higher accuracy for multilingual dictation.",
+    description: "Higher accuracy English dictation.",
     speed: "Quality",
     ramRequired: "~3 GB",
     downloaded: false,

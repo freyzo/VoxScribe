@@ -68,9 +68,6 @@ const STT_MODEL_IDS: Record<string, string> = {
   "whisper-base": "Xenova/whisper-base.en",
   "whisper-small": "Xenova/whisper-small.en",
   "whisper-medium": "Xenova/whisper-medium.en",
-  // Multilingual (no .en) — use for Mandarin/Chinese input
-  "whisper-tiny-multilingual": "Xenova/whisper-tiny",
-  "whisper-small-multilingual": "Xenova/whisper-small",
 }
 
 /** Collapse Whisper repetition/hallucination (e.g. "no, no, no, no" -> "no") */

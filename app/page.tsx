@@ -7,7 +7,7 @@ import { DictionaryPage, type DictionaryWord } from "@/components/dictionary-pag
 import { StylePage } from "@/components/style-page"
 import { ModelsPage } from "@/components/models-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
-import type { HistoryEntry, SourceLanguage } from "@/components/history-panel"
+import type { HistoryEntry, SourceLanguage } from "@/lib/types"
 import type { EditMode, Tone } from "@/hooks/use-transcription"
 import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList } from "@/lib/db"
 
@@ -29,7 +29,7 @@ export default function FlowApp() {
   const [editMode, setEditMode] = useState<EditMode>("light")
   const [tone, setTone] = useState<Tone>("professional")
   const [customPrompt, setCustomPrompt] = useState("")
-  const [sttModel, setSttModel] = useState("whisper-tiny-multilingual")
+  const [sttModel, setSttModel] = useState("whisper-tiny")
   const [llmModel, setLlmModel] = useState("phi-3-mini")
   const [editStrength, setEditStrength] = useState(50)
 
