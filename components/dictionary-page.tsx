@@ -4,8 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, Search, X, Sparkles, ArrowDownUp, RotateCw } from "lucide-react"
+import { Plus, Search, X } from "lucide-react"
 
 export interface DictionaryWord {
   id: string
@@ -20,28 +19,18 @@ interface DictionaryPageProps {
   onDeleteWord: (id: string) => void
 }
 
-const sampleChips = [
-  "Q3 Roadmap",
-  "Whispr -> Wispr",
-  "SF MOMA",
-  "Figma Jam",
-  "Company name",
-]
+const sampleChips = ["Q3 Roadmap", "SF MOMA", "Figma Jam", "jason -> Jayson"]
 
 export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPageProps) {
-  const [activeTab, setActiveTab] = useState("all")
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [newWord, setNewWord] = useState("")
   const [showAddInput, setShowAddInput] = useState(false)
   const [showBanner, setShowBanner] = useState(true)
 
-  const filteredWords = words.filter((w) => {
-    if (activeTab === "manual" && w.type !== "manual") return false
-    if (activeTab === "learned" && w.type !== "learned") return false
-    if (searchQuery && !w.word.toLowerCase().includes(searchQuery.toLowerCase())) return false
-    return true
-  })
+  const filteredWords = words.filter(
+    (w) => !searchQuery || w.word.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   const handleAddWord = () => {
     const trimmed = newWord.trim()
@@ -78,52 +67,18 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
           </Button>
         </div>
 
-        {/* Tabs + actions row */}
-        <div className="mt-6 flex items-center justify-between">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="h-auto gap-0 bg-transparent p-0">
-              <TabsTrigger
-                value="all"
-                className="rounded-none border-b-2 border-transparent px-4 pb-2.5 pt-1 text-sm font-medium text-muted-foreground data-[state=active]:border-foreground data-[state=active]:text-foreground data-[state=active]:shadow-none"
-              >
-                All
-              </TabsTrigger>
-              <TabsTrigger
-                value="manual"
-                className="rounded-none border-b-2 border-transparent px-4 pb-2.5 pt-1 text-sm font-medium text-muted-foreground data-[state=active]:border-foreground data-[state=active]:text-foreground data-[state=active]:shadow-none"
-              >
-                Personal
-              </TabsTrigger>
-              <TabsTrigger
-                value="learned"
-                className="rounded-none border-b-2 border-transparent px-4 pb-2.5 pt-1 text-sm font-medium text-muted-foreground data-[state=active]:border-foreground data-[state=active]:text-foreground data-[state=active]:shadow-none"
-              >
-                Auto-learned
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setShowSearch(!showSearch)}
-              className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Search"
-            >
-              <Search className="size-4" />
-            </button>
-            <button
-              className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Sort"
-            >
-              <ArrowDownUp className="size-4" />
-            </button>
-            <button
-              className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Refresh"
-            >
-              <RotateCw className="size-4" />
-            </button>
-          </div>
+        {/* Actions row */}
+        <div className="mt-6 flex items-center justify-between pb-2.5">
+          <span className="text-sm font-medium text-foreground">
+            {words.length} {words.length === 1 ? "entry" : "entries"}
+          </span>
+          <button
+            onClick={() => setShowSearch(!showSearch)}
+            className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Search"
+          >
+            <Search className="size-4" />
+          </button>
         </div>
 
         {/* Search bar */}
@@ -154,14 +109,14 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
             </button>
 
             <h2 className="text-2xl font-semibold text-banner-foreground text-pretty leading-snug">
-              Flow speaks the way you speak.
+              Teach VoxScribe your words.
             </h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Flow learns your unique words and names -- automatically or manually.{" "}
-              <strong className="text-foreground">
-                Add personal terms, company jargon, client names, or industry-specific lingo
-              </strong>
-              . Share them with your team so everyone stays on the same page.
+              Entries are applied to every dictation after it is transcribed.{" "}
+              <strong className="text-foreground">A plain word or phrase</strong> fixes its spelling and
+              capitalization (e.g. &ldquo;figma jam&rdquo; becomes &ldquo;Figma Jam&rdquo;).{" "}
+              <strong className="text-foreground">from -&gt; to</strong> replaces one word or phrase with
+              another.
             </p>
 
             {/* Sample chips */}
@@ -192,7 +147,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
         {showAddInput && (
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-card p-4">
             <Input
-              placeholder="Type a new word or phrase..."
+              placeholder='Word or phrase, or "from -> to"'
               value={newWord}
               onChange={(e) => setNewWord(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -230,12 +185,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
               key={word.id}
               className="group flex items-center justify-between border-b border-border px-2 py-4"
             >
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-foreground">{word.word}</span>
-                {word.type === "learned" && (
-                  <Sparkles className="size-3.5 text-amber-400" />
-                )}
-              </div>
+              <span className="text-sm text-foreground">{word.word}</span>
               <button
                 onClick={() => onDeleteWord(word.id)}
                 className="rounded-lg p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"

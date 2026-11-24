@@ -68,26 +68,22 @@ export default function FlowApp() {
       .catch(() => {})
   }, [])
 
-  const handleAddWord = useCallback((word: string) => {
-    // Optimistic update + persist to DB
-    const tempId = Date.now().toString()
-    setWords((prev) => [
-      { id: tempId, word, type: "manual", createdAt: new Date() },
-      ...prev,
-    ])
-    dbDictAdd(word, "manual")
-      .then((row) => {
-        // Replace temp id with real DB id
-        setWords((prev) =>
-          prev.map((w) => (w.id === tempId ? { ...w, id: String(row.id) } : w))
-        )
-      })
-      .catch(() => {})
+  const handleAddWord = useCallback(async (word: string) => {
+    // Wait for the DB id so the word can be deleted right away.
+    let entry: DictionaryWord
+    try {
+      const row = await dbDictAdd(word, "manual")
+      entry = { id: String(row.id), word: row.word, type: "manual", createdAt: parseDbTimestamp(row.createdAt) }
+    } catch {
+      // Not in Tauri: keep it in memory only.
+      entry = { id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`, word, type: "manual", createdAt: new Date() }
+    }
+    setWords((prev) => [entry, ...prev.filter((w) => w.id !== entry.id)])
   }, [])
 
   const handleDeleteWord = useCallback((id: string) => {
     setWords((prev) => prev.filter((w) => w.id !== id))
-    dbDictDelete(Number(id)).catch(() => {})
+    if (!id.startsWith(LOCAL_ID_PREFIX)) dbDictDelete(Number(id)).catch(() => {})
   }, [])
 
   const handleResult = useCallback(async ({ rawText, editedText, editMode }: DictationResult) => {
