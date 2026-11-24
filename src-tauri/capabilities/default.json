@@ -8,6 +8,9 @@
   "permissions": [
     "core:default",
     "core:tray:default",
+    "core:app:allow-default-window-icon",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
     "global-shortcut:default"
   ]
 }

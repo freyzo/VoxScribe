@@ -1,15 +1,11 @@
 "use client"
 
+import { isTauri } from "@/lib/tauri"
+
 /**
  * TypeScript bridge to the SQLite database via Tauri commands.
- * Falls back to in-memory storage when not running in Tauri.
+ * Outside Tauri, list calls return empty results and writes reject.
  */
-
-function isTauri(): boolean {
-  if (typeof window === "undefined") return false
-  const w = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown }
-  return !!(w.__TAURI__ ?? w.__TAURI_INTERNALS__)
-}
 
 let invokePromise: Promise<typeof import("@tauri-apps/api/core")> | null = null
 async function getInvoke() {

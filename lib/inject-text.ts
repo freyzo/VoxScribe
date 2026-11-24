@@ -1,16 +1,13 @@
 "use client"
 
+import { isTauri } from "@/lib/tauri"
+
 /**
  * Type the given text into the currently focused app (Notes, Terminal, etc.),
  * like Wispr Flow. When running inside Tauri, uses clipboard + Cmd+V/Ctrl+V and
  * briefly hides our window so the target app gets the paste.
  * In the browser, copies to clipboard so the user can paste manually.
  */
-function isTauri(): boolean {
-  if (typeof window === "undefined") return false
-  const w = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown }
-  return !!(w.__TAURI__ ?? w.__TAURI_INTERNALS__)
-}
 
 let tauriInvokePromise: Promise<typeof import("@tauri-apps/api/core")> | null = null
 
