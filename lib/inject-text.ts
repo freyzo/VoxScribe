@@ -3,8 +3,8 @@
 import { isTauri } from "@/lib/tauri"
 
 /**
- * Type the given text into the currently focused app (Notes, Terminal, etc.),
- * like Wispr Flow. When running inside Tauri, uses clipboard + Cmd+V/Ctrl+V and
+ * Type the given text into the currently focused app (Notes, Terminal, etc.).
+ * When running inside Tauri, uses clipboard + Cmd+V and
  * briefly hides our window so the target app gets the paste.
  * In the browser, copies to clipboard so the user can paste manually.
  */
@@ -15,10 +15,6 @@ let tauriInvokePromise: Promise<typeof import("@tauri-apps/api/core")> | null = 
 export function preloadTauriInject(): void {
   if (typeof window === "undefined" || !isTauri()) return
   if (!tauriInvokePromise) tauriInvokePromise = import("@tauri-apps/api/core")
-}
-
-export function isRunningInTauri(): boolean {
-  return isTauri()
 }
 
 export async function injectTextIntoActiveApp(text: string): Promise<{ ok: boolean; message?: string }> {

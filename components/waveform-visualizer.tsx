@@ -7,14 +7,12 @@ interface WaveformVisualizerProps {
   levels: number[]
   isRecording: boolean
   className?: string
-  variant?: "bars" | "wave"
 }
 
 export function WaveformVisualizer({
   levels,
   isRecording,
   className,
-  variant = "bars",
 }: WaveformVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number | null>(null)
@@ -47,14 +45,10 @@ export function WaveformVisualizer({
 
     const smoothLevels = smoothLevelsRef.current
 
-    if (variant === "bars") {
-      drawBars(ctx, smoothLevels, width, height, isRecording)
-    } else {
-      drawWave(ctx, smoothLevels, width, height, isRecording)
-    }
+    drawBars(ctx, smoothLevels, width, height, isRecording)
 
     animationRef.current = requestAnimationFrame(draw)
-  }, [levels, isRecording, variant])
+  }, [levels, isRecording])
 
   useEffect(() => {
     animationRef.current = requestAnimationFrame(draw)
@@ -116,67 +110,4 @@ function drawBars(
       ctx.shadowBlur = 0
     }
   }
-}
-
-function drawWave(
-  ctx: CanvasRenderingContext2D,
-  levels: number[],
-  width: number,
-  height: number,
-  isRecording: boolean
-) {
-  const centerY = height / 2
-  const points = Math.min(levels.length, 48)
-
-  ctx.beginPath()
-  ctx.moveTo(0, centerY)
-
-  for (let i = 0; i < points; i++) {
-    const x = (i / (points - 1)) * width
-    const level = isRecording ? levels[i] || 0 : 0
-    const y = centerY - level * height * 0.35
-
-    if (i === 0) {
-      ctx.moveTo(x, y)
-    } else {
-      const prevX = ((i - 1) / (points - 1)) * width
-      const prevLevel = isRecording ? levels[i - 1] || 0 : 0
-      const prevY = centerY - prevLevel * height * 0.35
-      const cpX = (prevX + x) / 2
-      ctx.bezierCurveTo(cpX, prevY, cpX, y, x, y)
-    }
-  }
-
-  const gradient = ctx.createLinearGradient(0, 0, width, 0)
-  gradient.addColorStop(0, isRecording ? "rgba(60, 50, 40, 0.7)" : "rgba(60, 50, 40, 0.15)")
-  gradient.addColorStop(0.5, isRecording ? "rgba(80, 65, 50, 0.8)" : "rgba(80, 65, 50, 0.2)")
-  gradient.addColorStop(1, isRecording ? "rgba(60, 50, 40, 0.7)" : "rgba(60, 50, 40, 0.15)")
-
-  ctx.strokeStyle = gradient
-  ctx.lineWidth = 2
-  ctx.stroke()
-
-  // Mirror the wave
-  ctx.beginPath()
-  ctx.moveTo(0, centerY)
-
-  for (let i = 0; i < points; i++) {
-    const x = (i / (points - 1)) * width
-    const level = isRecording ? levels[i] || 0 : 0
-    const y = centerY + level * height * 0.35
-
-    if (i === 0) {
-      ctx.moveTo(x, y)
-    } else {
-      const prevX = ((i - 1) / (points - 1)) * width
-      const prevLevel = isRecording ? levels[i - 1] || 0 : 0
-      const prevY = centerY + prevLevel * height * 0.35
-      const cpX = (prevX + x) / 2
-      ctx.bezierCurveTo(cpX, prevY, cpX, y, x, y)
-    }
-  }
-
-  ctx.strokeStyle = gradient
-  ctx.lineWidth = 2
-  ctx.stroke()
 }
