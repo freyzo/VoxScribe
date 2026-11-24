@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef } from "react"
 import { useAudioEngine } from "@/hooks/use-audio-engine"
 import { useLocalTranscription } from "@/hooks/use-local-transcription"
 import { WaveformVisualizer } from "@/components/waveform-visualizer"
-import type { HistoryEntry, SourceLanguage } from "@/components/history-panel"
+import { SOURCE_LANGUAGE, type HistoryEntry } from "@/lib/types"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { X, Clock, Copy, Check, Keyboard } from "lucide-react"
 import { listen } from "@tauri-apps/api/event"
@@ -46,10 +46,7 @@ export function HomePage({
   sttModel,
   dictionaryWords = [],
 }: HomePageProps) {
-  const resolvedSttModel =
-    sttModel === "whisper-small" || sttModel === "whisper-small-multilingual"
-      ? "whisper-small-multilingual"
-      : "whisper-tiny-multilingual"
+  const resolvedSttModel = sttModel === "whisper-small" ? "whisper-small" : "whisper-tiny"
 
   const {
     recordingState,
@@ -151,10 +148,10 @@ export function HomePage({
             editedText: edited,
             editMode,
             timestamp: new Date(),
-            sourceLanguage: "en" as SourceLanguage,
+            sourceLanguage: SOURCE_LANGUAGE,
           }
           setHistory((prev) => [entry, ...prev])
-          dbHistoryAdd(finalText, edited, editMode, "en")
+          dbHistoryAdd(finalText, edited, editMode, SOURCE_LANGUAGE)
             .then((row) => {
               setHistory((prev) =>
                 prev.map((h) => (h.id === tempId ? { ...h, id: String(row.id) } : h))

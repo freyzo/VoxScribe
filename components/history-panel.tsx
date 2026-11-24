@@ -6,17 +6,8 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Copy, Check, Clock, Trash2, ChevronDown, ChevronUp } from "lucide-react"
 
-export type SourceLanguage = "en" | "zh"
-
-export interface HistoryEntry {
-  id: string
-  rawText: string
-  editedText: string
-  editMode: string
-  timestamp: Date
-  /** When "zh", rawText is Chinese and editedText is English (translated + edited). */
-  sourceLanguage?: SourceLanguage
-}
+import type { HistoryEntry } from "@/lib/types"
+export type { HistoryEntry, SourceLanguage } from "@/lib/types"
 
 interface HistoryPanelProps {
   entries: HistoryEntry[]

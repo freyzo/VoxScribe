@@ -1,5 +1,5 @@
 /**
- * Web Worker: runs Whisper ASR and NLLB translation off the main thread
+ * Web Worker: runs English Whisper ASR off the main thread
  * so the UI stays responsive (no black screen / freeze).
  * Load from same origin as the app, e.g. /transcription-worker.js
  */
@@ -10,13 +10,8 @@ self.onerror = function (ev) {
 };
 
 const STT_MODEL_IDS = {
-  // Use whisper-tiny for all variants — fastest model, good enough for English
-  "whisper-tiny": "Xenova/whisper-tiny",
-  "whisper-base": "Xenova/whisper-tiny",
-  "whisper-small": "Xenova/whisper-tiny",
-  "whisper-medium": "Xenova/whisper-tiny",
-  "whisper-tiny-multilingual": "Xenova/whisper-tiny",
-  "whisper-small-multilingual": "Xenova/whisper-tiny",
+  "whisper-tiny": "Xenova/whisper-tiny.en",
+  "whisper-small": "Xenova/whisper-small.en",
 };
 
 function collapseRepetition(text) {
@@ -29,11 +24,10 @@ function collapseRepetition(text) {
 
 let asrPipeline = null;
 let asrModelId = null;
-let translatePipeline = null;
 const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 
 self.onmessage = async (e) => {
-  const { type, modelId, audio, text, forceLanguage } = e.data || {};
+  const { type, modelId, audio } = e.data || {};
   try {
     if (type === "preload") {
       // Load ASR model in background so first dictation doesn't wait on model load.
@@ -85,12 +79,12 @@ self.onmessage = async (e) => {
           return;
         }
       }
-      const opts = { chunk_length_s: 10, stride_length_s: 3, language: "english", task: "transcribe" };
+      const opts = { chunk_length_s: 10, stride_length_s: 3 };
       const result = await asrPipeline(audio, opts);
       const out = Array.isArray(result) ? result[0] : result;
       let outText = out?.text != null ? String(out.text).trim() : "";
       // Filter Whisper hallucinations and non-speech annotations
-      // Brackets: [BLANK_AUDIO], [speaking in foreign language], etc.
+      // Brackets: [BLANK_AUDIO], [speaking in ...], etc.
       outText = outText.replace(/\[\s*(?:BLANK_AUDIO|speaking in [\w\s]+)\s*\]/gi, "");
       // Parenthetical sound descriptions: (coughs), (coughing), (sighs), (music), (laughs), (applause), etc.
       outText = outText.replace(/\(\s*[\w\s]+(?:ing|s|ed|tion|ture)?\s*\)\s*\.?\s*/gi, "");
@@ -102,45 +96,6 @@ self.onmessage = async (e) => {
         return;
       }
       self.postMessage({ type: "transcribeResult", text: collapseRepetition(outText) });
-      return;
-    }
-    if (type === "translate") {
-      const trimmed = (text || "").trim();
-      if (!trimmed) {
-        self.postMessage({ type: "translateResult", text: "" });
-        return;
-      }
-      let pipeline;
-      try {
-        const mod = await import(TRANSFORMERS_CDN);
-        pipeline = mod.pipeline;
-      } catch (importErr) {
-        const msg = importErr?.message || String(importErr);
-        self.postMessage({
-          type: "error",
-          message: "Failed to load translation model (check network): " + msg,
-        });
-        return;
-      }
-      if (!translatePipeline) {
-        try {
-          translatePipeline = await pipeline("translation", "Xenova/nllb-200-distilled-600M");
-        } catch (loadErr) {
-          const msg = loadErr?.message || String(loadErr);
-          self.postMessage({
-            type: "error",
-            message: "Failed to load translation model: " + msg,
-          });
-          return;
-        }
-      }
-      const result = await translatePipeline(trimmed, {
-        src_lang: "zho_Hans",
-        tgt_lang: "eng_Latn",
-      });
-      const output = Array.isArray(result) ? result[0] : result;
-      const translated = output?.translation_text != null ? String(output.translation_text).trim() : trimmed;
-      self.postMessage({ type: "translateResult", text: translated || trimmed });
       return;
     }
     self.postMessage({ type: "error", message: "Unknown message type: " + type });

@@ -52,8 +52,8 @@ const tones: { value: Tone; label: string; description: string; icon: React.Comp
 ]
 
 const sttModels = [
-  { value: "whisper-tiny-multilingual", label: "Whisper Tiny (Multilingual)", desc: "75MB - Fastest" },
-  { value: "whisper-small-multilingual", label: "Whisper Small (Multilingual)", desc: "466MB - Better accuracy" },
+  { value: "whisper-tiny", label: "Whisper Tiny (English)", desc: "~40MB - Fastest" },
+  { value: "whisper-small", label: "Whisper Small (English)", desc: "~250MB - Better accuracy" },
 ]
 
 const llmModels = [
@@ -214,7 +214,7 @@ export function StylePage({
                 Speech-to-Text
               </label>
               <p className="text-xs text-muted-foreground">
-                Multilingual models are used by default for better language coverage.
+                English-only Whisper models. Downloaded on first use.
               </p>
               <Select value={sttModel} onValueChange={onSttModelChange}>
                 <SelectTrigger className="border-border bg-card text-foreground">
