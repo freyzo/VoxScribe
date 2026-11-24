@@ -22,7 +22,7 @@ import {
   Cpu,
   Brain,
 } from "lucide-react"
-import type { EditMode, Tone } from "@/hooks/use-transcription"
+import type { EditMode, Tone } from "@/lib/text-edit"
 
 interface StylePageProps {
   editMode: EditMode

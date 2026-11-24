@@ -19,14 +19,6 @@ const STT_MODEL_IDS = {
   "whisper-small": "Xenova/whisper-small.en",
 };
 
-function collapseRepetition(text) {
-  if (!text || !text.trim()) return text;
-  let out = text.trim();
-  out = out.replace(/\b(\w+(?:'\w+)?)(?:\s*,\s*\1\s*|\s+\1\s*){2,}/gi, "$1 ");
-  out = out.replace(/((?:\b\w+(?:'\w+)?\s*){1,4})(?:\s*,\s*|\s+)(\1\s*){2,}/gi, (_, phrase) => phrase.trim() + " ");
-  return out.replace(/\s{2,}/g, " ").trim();
-}
-
 const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 
 // In-flight or finished load, shared by preload and transcribe so the model is only loaded once.
@@ -65,7 +57,7 @@ function cleanTranscript(text) {
   out = out.replace(/\(\s*[\w\s]+(?:ing|s|ed|tion|ture)?\s*\)\s*\.?\s*/gi, "");
   // Common Whisper junk outputs
   out = out.replace(/^\s*(?:you|thank you|thanks for watching|subscribe)\.?\s*$/gi, "");
-  return collapseRepetition(out.trim());
+  return out.trim();
 }
 
 self.onmessage = async (e) => {
