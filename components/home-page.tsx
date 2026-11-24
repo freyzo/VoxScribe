@@ -92,7 +92,7 @@ export function HomePage({
   useEffect(() => {
     preloadTauriInject()
     // Preload worker + Whisper model so first dictation is instant
-    preloadWorker(resolvedSttModel)
+    preloadWorker(resolvedSttModel).catch(() => {})
   }, [resolvedSttModel])
 
   const doStart = useCallback(async () => {
