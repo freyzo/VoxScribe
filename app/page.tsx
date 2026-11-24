@@ -24,7 +24,7 @@ function historyFromDb(r: DbHistoryEntry): HistoryEntry {
   }
 }
 
-export default function FlowApp() {
+export default function VoxScribeApp() {
   const [activePage, setActivePage] = useState<PageId>("home")
 
   useEffect(() => {
