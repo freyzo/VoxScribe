@@ -115,7 +115,6 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
                 <WaveformVisualizer
                   levels={audioLevels}
                   isRecording={isRecording}
-                  variant="bars"
                 />
               </div>
             </div>
