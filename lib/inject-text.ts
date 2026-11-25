@@ -29,11 +29,7 @@ export async function injectTextIntoActiveApp(text: string): Promise<{ ok: boole
       return { ok: true, message: "Typed into active app" }
     } catch (e) {
       const raw = e instanceof Error ? e.message : String(e)
-      const hint =
-        /accessibility|permission|trusted/i.test(raw) || raw.includes("enigo") || raw.includes("clipboard")
-          ? "\n\nFix: System Settings → Privacy & Security → Accessibility → add VoxScribe"
-          : ""
-      return { ok: false, message: raw + hint }
+      return { ok: false, message: raw }
     }
   }
 

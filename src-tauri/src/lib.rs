@@ -13,9 +13,51 @@ fn exit_app() {
 }
 
 #[cfg(target_os = "macos")]
-#[link(name = "ApplicationServices", kind = "framework")]
-extern "C" {
-  fn AXIsProcessTrusted() -> bool;
+mod ax {
+  use std::ffi::c_void;
+  type CFTypeRef = *const c_void;
+
+  #[link(name = "ApplicationServices", kind = "framework")]
+  extern "C" {
+    pub fn AXIsProcessTrusted() -> bool;
+    fn AXIsProcessTrustedWithOptions(options: CFTypeRef) -> bool;
+    static kAXTrustedCheckOptionPrompt: CFTypeRef;
+  }
+
+  #[link(name = "CoreFoundation", kind = "framework")]
+  extern "C" {
+    static kCFBooleanTrue: CFTypeRef;
+    static kCFTypeDictionaryKeyCallBacks: c_void;
+    static kCFTypeDictionaryValueCallBacks: c_void;
+    fn CFDictionaryCreate(
+      allocator: CFTypeRef,
+      keys: *const CFTypeRef,
+      values: *const CFTypeRef,
+      count: isize,
+      key_callbacks: *const c_void,
+      value_callbacks: *const c_void,
+    ) -> CFTypeRef;
+    fn CFRelease(cf: CFTypeRef);
+  }
+
+  /// Shows macOS's "allow accessibility" prompt, which also adds VoxScribe to the Accessibility list.
+  pub fn prompt() -> bool {
+    unsafe {
+      let keys = [kAXTrustedCheckOptionPrompt];
+      let values = [kCFBooleanTrue];
+      let options = CFDictionaryCreate(
+        std::ptr::null(),
+        keys.as_ptr(),
+        values.as_ptr(),
+        1,
+        &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks,
+      );
+      let trusted = AXIsProcessTrustedWithOptions(options);
+      CFRelease(options);
+      trusted
+    }
+  }
 }
 
 /// Whether macOS allows VoxScribe to send keystrokes (needed to paste into other apps).
@@ -23,7 +65,7 @@ extern "C" {
 fn accessibility_trusted() -> bool {
   #[cfg(target_os = "macos")]
   {
-    unsafe { AXIsProcessTrusted() }
+    unsafe { ax::AXIsProcessTrusted() }
   }
   #[cfg(not(target_os = "macos"))]
   {
@@ -33,6 +75,10 @@ fn accessibility_trusted() -> bool {
 
 #[tauri::command]
 fn open_accessibility_settings() -> Result<(), String> {
+  #[cfg(target_os = "macos")]
+  if ax::prompt() {
+    return Ok(());
+  }
   #[cfg(target_os = "macos")]
   std::process::Command::new("open")
     .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
@@ -62,8 +108,8 @@ fn hotkey_error(state: tauri::State<HotkeyError>) -> Option<String> {
   state.0.lock().ok().and_then(|e| e.clone())
 }
 
-const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste: Accessibility permission is off. \
-Open System Settings → Privacy & Security → Accessibility, remove VoxScribe, then add it again.";
+const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste yet: turn on Accessibility for VoxScribe \
+(click Open Settings on Home).";
 
 /// Paste the given text into the currently focused app (Notes, Terminal, etc.)
 /// by copying it to the clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
