@@ -11,6 +11,38 @@ fn exit_app() {
   std::process::exit(0);
 }
 
+#[cfg(target_os = "macos")]
+#[link(name = "ApplicationServices", kind = "framework")]
+extern "C" {
+  fn AXIsProcessTrusted() -> bool;
+}
+
+/// Whether macOS allows VoxScribe to send keystrokes (needed to paste into other apps).
+#[tauri::command]
+fn accessibility_trusted() -> bool {
+  #[cfg(target_os = "macos")]
+  {
+    unsafe { AXIsProcessTrusted() }
+  }
+  #[cfg(not(target_os = "macos"))]
+  {
+    true
+  }
+}
+
+#[tauri::command]
+fn open_accessibility_settings() -> Result<(), String> {
+  #[cfg(target_os = "macos")]
+  std::process::Command::new("open")
+    .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    .spawn()
+    .map_err(|e| e.to_string())?;
+  Ok(())
+}
+
+const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste: Accessibility permission is off. \
+Open System Settings → Privacy & Security → Accessibility, remove VoxScribe, then add it again.";
+
 /// Paste the given text into the currently focused app (Notes, Terminal, etc.)
 /// by copying it to the clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
 /// Our window is hidden first so the previously focused app receives the paste.
@@ -19,6 +51,9 @@ fn exit_app() {
 async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
   if text.is_empty() {
     return Ok(());
+  }
+  if !accessibility_trusted() {
+    return Err(ACCESSIBILITY_ERROR.to_string());
   }
   tauri::async_runtime::spawn_blocking(move || inject_text_blocking(app, text))
     .await
@@ -127,10 +162,17 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
-      exit_app, inject_text,
+      exit_app, inject_text, accessibility_trusted, open_accessibility_settings,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
     ])
+    // Closing the window only hides it, so the hotkey and tray keep working.
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        api.prevent_close();
+        let _ = window.hide();
+      }
+    })
     .setup(|app| {
       // macOS: run as "accessory" so we don't steal focus when the user presses the global hotkey
       #[cfg(target_os = "macos")]

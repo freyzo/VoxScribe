@@ -6,6 +6,7 @@ import { useAudioEngine } from "@/hooks/use-audio-engine"
 import { preloadWorker, transcribeInWorker } from "@/lib/transcription-worker-client"
 import { injectTextIntoActiveApp, preloadTauriInject } from "@/lib/inject-text"
 import { setTrayRecording } from "@/lib/tray"
+import { revealWindow } from "@/lib/tauri"
 import { applyDictionary, collapseRepetition } from "@/lib/text-edit"
 
 export type DictationPhase = "idle" | "starting" | "recording" | "processing"
@@ -105,6 +106,12 @@ export function useDictation(options: DictationOptions) {
     return stop()
   }, [start, stop])
 
+  // Errors are shown in our window, which is usually behind the app being dictated into.
+  const anyError = error ?? audioError
+  useEffect(() => {
+    if (anyError) void revealWindow()
+  }, [anyError])
+
   useEffect(() => {
     if (!notice) return
     const t = setTimeout(() => setNotice(null), 4000)
@@ -186,7 +193,7 @@ export function useDictation(options: DictationOptions) {
     phase,
     audioLevels,
     duration,
-    error: error ?? audioError,
+    error: anyError,
     notice,
     lastText,
     modelStatus,

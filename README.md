@@ -108,4 +108,7 @@ pnpm typecheck     # TypeScript check
 2. **Accessibility**: required to paste into other apps. Add the app under System Settings → Privacy & Security → Accessibility.
    - Dev build: click **+**, press Cmd+Shift+G, go to `src-tauri/target/debug` and select **voxscribe**.
    - Built app: add **VoxScribe**.
-3. VoxScribe has no Dock icon. Open its window from the menu bar tray icon.
+   - The app is not code-signed, so macOS forgets these permissions after every rebuild. If paste stops working,
+     remove VoxScribe from the Accessibility list and add it again. Home shows a banner when the permission is missing.
+3. VoxScribe has no Dock icon. Open its window from the menu bar tray icon. Closing the window only hides it;
+   Ctrl+D keeps working. Quit from the tray menu.
