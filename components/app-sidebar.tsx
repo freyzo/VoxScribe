@@ -1,9 +1,9 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { LayoutGrid, BookOpen, Type } from "lucide-react"
+import { LayoutGrid, BookOpen, AudioLines } from "lucide-react"
 
-export type PageId = "home" | "dictionary" | "style"
+export type PageId = "home" | "dictionary" | "model"
 
 interface AppSidebarProps {
   activePage: PageId
@@ -13,7 +13,7 @@ interface AppSidebarProps {
 const navItems: { id: PageId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "home", label: "Home", icon: LayoutGrid },
   { id: "dictionary", label: "Dictionary", icon: BookOpen },
-  { id: "style", label: "Style", icon: Type },
+  { id: "model", label: "Model", icon: AudioLines },
 ]
 
 function VoxScribeLogo({ className }: { className?: string }) {

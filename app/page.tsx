@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react"
 import { AppSidebar, type PageId } from "@/components/app-sidebar"
 import { HomePage } from "@/components/home-page"
 import { DictionaryPage, type DictionaryWord } from "@/components/dictionary-page"
-import { StylePage } from "@/components/style-page"
+import { ModelPage } from "@/components/model-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
 import { SOURCE_LANGUAGE, type HistoryEntry, type SourceLanguage } from "@/lib/types"
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "@/lib/settings"
@@ -18,7 +18,6 @@ function historyFromDb(r: DbHistoryEntry): HistoryEntry {
     id: String(r.id),
     rawText: r.rawText,
     editedText: r.editedText,
-    editMode: r.editMode,
     timestamp: parseDbTimestamp(r.timestamp),
     sourceLanguage: r.sourceLanguage as SourceLanguage,
   }
@@ -38,7 +37,7 @@ export default function VoxScribeApp() {
   // Dictionary state
   const [words, setWords] = useState<DictionaryWord[]>([])
 
-  // Style settings, persisted in localStorage. null until loaded so we don't preload the wrong model.
+  // Settings, persisted in localStorage. null until loaded so we don't preload the wrong model.
   const [storedSettings, setStoredSettings] = useState<Settings | null>(null)
   const settings = storedSettings ?? DEFAULT_SETTINGS
   useEffect(() => setStoredSettings(loadSettings()), [])
@@ -88,18 +87,17 @@ export default function VoxScribeApp() {
     if (!id.startsWith(LOCAL_ID_PREFIX)) dbDictDelete(Number(id)).catch(() => {})
   }, [])
 
-  const handleResult = useCallback(async ({ rawText, editedText, editMode }: DictationResult) => {
+  const handleResult = useCallback(async ({ rawText, editedText }: DictationResult) => {
     // Wait for the DB id so the entry can be deleted right away.
     let entry: HistoryEntry
     try {
-      entry = historyFromDb(await dbHistoryAdd(rawText, editedText, editMode, SOURCE_LANGUAGE))
+      entry = historyFromDb(await dbHistoryAdd(rawText, editedText, SOURCE_LANGUAGE))
     } catch {
       // Not in Tauri: keep it in memory only.
       entry = {
         id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`,
         rawText,
         editedText,
-        editMode,
         timestamp: new Date(),
         sourceLanguage: SOURCE_LANGUAGE,
       }
@@ -114,8 +112,6 @@ export default function VoxScribeApp() {
 
   const dictation = useDictation({
     sttModel: storedSettings?.sttModel ?? null,
-    editMode: settings.editMode,
-    tone: settings.tone,
     dictionaryWords: words.map((w) => w.word),
     onResult: handleResult,
   })
@@ -143,8 +139,8 @@ export default function VoxScribeApp() {
           />
         )}
 
-        {activePage === "style" && (
-          <StylePage settings={settings} onChange={updateSettings} />
+        {activePage === "model" && (
+          <ModelPage settings={settings} onChange={updateSettings} />
         )}
         </div>
       </main>

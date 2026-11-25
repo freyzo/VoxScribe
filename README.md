@@ -9,12 +9,11 @@ Local voice dictation for macOS: hold a hotkey, speak English, and the cleaned-u
 ## Why This Project
 
 I built VoxScribe because voice input should be private, fast, and work everywhere — without sending your words to the cloud.
-Goal: let users dictate into any app with on-device transcription and rule-based text cleanup.
+Goal: let users dictate into any app with on-device transcription.
 
 Context:
 - The average person types 40 WPM but speaks 130 WPM — voice is 3x faster.
 - Cloud-based dictation tools send every word to remote servers, raising privacy concerns for sensitive work.
-- Existing local solutions lack intelligent editing — they transcribe raw speech without fixing filler words, grammar, or tone.
 
 Sources:
 - https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6456571/
@@ -25,11 +24,7 @@ Sources:
 
 - **English only for now.** Other languages are planned; the language setting lives in `lib/types.ts` (`SourceLanguage`) and the `source_language` history column.
 - Hold **Control+D** anywhere (any app, any VoxScribe page) to record; release to transcribe and paste into the focused app.
-- On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Style page.
-- Rule-based editing, no LLM:
-  - **Raw**: exact transcription.
-  - **Light Edit**: capitalization, punctuation, filler-word removal (um, uh, ...).
-  - **Rewrite**: Light Edit plus filler-phrase removal and a tone (Casual, Professional, Concise).
+- On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Model page.
 - Dictionary: plain words fix spelling/capitalization (e.g. `Figma`), and `from -> to` entries replace text.
 - History of past dictations grouped by day, with copy and delete.
 - Menu bar tray icon with a start/stop dictation item.
@@ -40,7 +35,7 @@ Sources:
 ```text
 Mic (Web Audio API, 16 kHz)
   -> Web Worker: transformers.js Whisper (tiny.en / small.en)
-  -> rule-based edit (lib/text-edit.ts) + dictionary
+  -> repetition cleanup + dictionary (lib/text-edit.ts)
   -> Rust command inject_text: clipboard (arboard) + Cmd+V (enigo) into the active app
 ```
 
@@ -62,10 +57,10 @@ app/
 ├── page.tsx                    # app state: settings, dictionary, history, page switching
 └── globals.css                 # design tokens
 components/
-├── app-sidebar.tsx             # navigation (Home, Dictionary, Style)
+├── app-sidebar.tsx             # navigation (Home, Dictionary, Model)
 ├── home-page.tsx               # recording status, waveform, history
 ├── dictionary-page.tsx         # dictionary words and replacements
-├── style-page.tsx              # speech model, edit mode, tone
+├── model-page.tsx              # speech model picker
 ├── waveform-visualizer.tsx     # canvas audio bars
 ├── error-boundary.tsx
 ├── tray-init.tsx
@@ -74,7 +69,7 @@ hooks/
 ├── use-dictation.ts            # global dictation controller (hotkey, Tauri events, pipeline)
 └── use-audio-engine.ts         # mic capture + levels
 lib/
-├── text-edit.ts                # edit modes, tones, dictionary rules
+├── text-edit.ts                # repetition cleanup, dictionary rules
 ├── transcription-worker-client.ts
 ├── settings.ts                 # localStorage settings
 ├── db.ts                       # SQLite commands (Tauri)

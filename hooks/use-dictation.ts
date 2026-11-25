@@ -6,7 +6,7 @@ import { useAudioEngine } from "@/hooks/use-audio-engine"
 import { preloadWorker, transcribeInWorker } from "@/lib/transcription-worker-client"
 import { injectTextIntoActiveApp, preloadTauriInject } from "@/lib/inject-text"
 import { setTrayRecording } from "@/lib/tray"
-import { applyDictionary, applyEdit, collapseRepetition, type EditMode, type Tone } from "@/lib/text-edit"
+import { applyDictionary, collapseRepetition } from "@/lib/text-edit"
 
 export type DictationPhase = "idle" | "starting" | "recording" | "processing"
 export type ModelStatus = "loading" | "ready" | "error"
@@ -14,14 +14,11 @@ export type ModelStatus = "loading" | "ready" | "error"
 export interface DictationResult {
   rawText: string
   editedText: string
-  editMode: EditMode
 }
 
 interface DictationOptions {
   /** null until settings are loaded; nothing is preloaded before that. */
   sttModel: string | null
-  editMode: EditMode
-  tone: Tone
   dictionaryWords: string[]
   onResult: (result: DictationResult) => void
 }
@@ -63,7 +60,7 @@ export function useDictation(options: DictationOptions) {
     const samples = getAudioData()
     try {
       if (!samples || samples.length === 0) return
-      const { sttModel, editMode, tone, dictionaryWords, onResult } = optionsRef.current
+      const { sttModel, dictionaryWords, onResult } = optionsRef.current
       if (!sttModel) return
       let rawText: string
       try {
@@ -76,9 +73,9 @@ export function useDictation(options: DictationOptions) {
         setNotice("No speech detected.")
         return
       }
-      const editedText = applyDictionary(applyEdit(rawText, editMode, tone), dictionaryWords)
+      const editedText = applyDictionary(rawText, dictionaryWords)
       setLastText(editedText)
-      onResult({ rawText, editedText, editMode })
+      onResult({ rawText, editedText })
 
       const result = await injectTextIntoActiveApp(editedText)
       if (!result.ok) setError(result.message ?? "Failed to type into active app")
