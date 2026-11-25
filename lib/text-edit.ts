@@ -2,10 +2,11 @@
  * Post-processing of transcripts: repetition cleanup and personal dictionary.
  */
 
-/** Collapse Whisper repetition/hallucination (e.g. "no, no, no, no" -> "no") */
+/** Collapse Whisper repetition/hallucination (e.g. "no, no, no, no" -> "no") and drop non-speech tags like "[Music]". */
 export function collapseRepetition(text: string): string {
   if (!text.trim()) return text
-  let out = text.trim()
+  let out = text.replace(/\[[^\]]*\]|\([^)]*(music|silence|applause|laughter|blank)[^)]*\)/gi, " ").trim()
+  if (!out) return ""
   // Collapse repeated words (same word 3+ times in a row, with optional commas/spaces)
   out = out.replace(/\b(\w+(?:'\w+)?)(?:\s*,\s*\1\s*|\s+\1\s*){2,}/gi, "$1 ")
   // Collapse repeated phrases (2–4 words repeated)
