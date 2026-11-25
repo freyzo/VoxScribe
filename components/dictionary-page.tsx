@@ -19,14 +19,16 @@ interface DictionaryPageProps {
   onDeleteWord: (id: string) => void
 }
 
-const sampleChips = ["Q3 Roadmap", "SF MOMA", "Figma Jam", "jason -> Jayson"]
+const examples: [string, string][] = [
+  ["Figma Jam", "always spelled “Figma Jam”"],
+  ["jason -> Jayson", "replaces “jason” with “Jayson”"],
+]
 
 export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPageProps) {
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [newWord, setNewWord] = useState("")
   const [showAddInput, setShowAddInput] = useState(false)
-  const [showBanner, setShowBanner] = useState(true)
 
   const filteredWords = words.filter(
     (w) => !searchQuery || w.word.toLowerCase().includes(searchQuery.toLowerCase())
@@ -55,9 +57,14 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
       <div className="mx-auto min-h-full max-w-[860px] px-8 py-8">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Dictionary
-          </h1>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Dictionary
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Words and names VoxScribe should always spell your way.
+            </p>
+          </div>
           <Button
             onClick={() => setShowAddInput(true)}
             className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
@@ -97,52 +104,6 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
         {/* Separator line */}
         <div className="mt-0 border-b border-border" />
 
-        {/* Banner */}
-        {showBanner && (
-          <div className="relative mt-6 rounded-xl border border-border bg-banner p-6">
-            <button
-              onClick={() => setShowBanner(false)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-              aria-label="Dismiss banner"
-            >
-              <X className="size-5" />
-            </button>
-
-            <h2 className="text-2xl font-semibold text-banner-foreground text-pretty leading-snug">
-              Teach VoxScribe your words.
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Entries are applied to every dictation after it is transcribed.{" "}
-              <strong className="text-foreground">A plain word or phrase</strong> fixes its spelling and
-              capitalization (e.g. &ldquo;figma jam&rdquo; becomes &ldquo;Figma Jam&rdquo;).{" "}
-              <strong className="text-foreground">from -&gt; to</strong> replaces one word or phrase with
-              another.
-            </p>
-
-            {/* Sample chips */}
-            <div className="mt-5 flex flex-wrap gap-2">
-              {sampleChips.map((chip) => (
-                <span
-                  key={chip}
-                  className="inline-flex items-center rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-foreground"
-                >
-                  {chip}
-                </span>
-              ))}
-            </div>
-
-            {/* Add new word button inside banner */}
-            <div className="mt-4">
-              <Button
-                onClick={() => setShowAddInput(true)}
-                className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                Add new word
-              </Button>
-            </div>
-          </div>
-        )}
-
         {/* Add word input */}
         {showAddInput && (
           <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-card p-4">
@@ -174,9 +135,21 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
         <div className="mt-4 flex flex-col">
           {filteredWords.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <p className="text-sm text-muted-foreground">
-                {searchQuery ? "No words match your search." : "No words in your dictionary yet."}
-              </p>
+              {searchQuery ? (
+                <p className="text-sm text-muted-foreground">No words match your search.</p>
+              ) : (
+                <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+                  <p>No words yet. Examples:</p>
+                  <ul className="flex flex-col gap-1.5 text-foreground">
+                    {examples.map(([entry, meaning]) => (
+                      <li key={entry}>
+                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{entry}</code>
+                        <span className="ml-2 text-muted-foreground">{meaning}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 

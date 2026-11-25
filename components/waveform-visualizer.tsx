@@ -89,12 +89,12 @@ function drawBars(
     const x = i * (barWidth + gap)
     const y = centerY - barHeight / 2
 
-    // Color based on level intensity - warm dark theme colors
+    // Accent color (#D2603A); louder bars are more opaque
     const intensity = Math.min(1, level * 2)
-    const r = Math.round(60 + intensity * 20)
-    const g = Math.round(50 + intensity * 15)
-    const b = Math.round(40 + intensity * 10)
-    const alpha = isRecording ? 0.3 + intensity * 0.7 : 0.1
+    const r = 210
+    const g = 96
+    const b = 58
+    const alpha = isRecording ? 0.35 + intensity * 0.65 : 0.15
 
     ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`
     ctx.beginPath()
