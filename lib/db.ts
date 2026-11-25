@@ -67,11 +67,11 @@ export async function dbHistoryList(limit: number = 200): Promise<DbHistoryEntry
 export async function dbHistoryAdd(
   rawText: string,
   editedText: string,
-  editMode: string,
   sourceLanguage: string = "en"
 ): Promise<DbHistoryEntry> {
   const invoke = await getInvoke()
-  return invoke("history_add", { rawText, editedText, editMode, sourceLanguage })
+  // The edit_mode column is kept for existing rows; editing modes were removed.
+  return invoke("history_add", { rawText, editedText, editMode: "raw", sourceLanguage })
 }
 
 export async function dbHistoryDelete(id: number): Promise<void> {
