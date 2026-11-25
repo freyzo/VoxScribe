@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#352f2b',
+  themeColor: '#FEEBE7',
 }
 
 export default function RootLayout({
@@ -21,10 +21,10 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" style={{ backgroundColor: "#352f2b" }}>
+    <html lang="en" style={{ backgroundColor: "#FEEBE7" }}>
       <body
         className={`${inter.variable} ${geistMono.variable} font-sans antialiased`}
-        style={{ backgroundColor: "var(--background, #352f2b)" }}
+        style={{ backgroundColor: "var(--background, #FEEBE7)" }}
       >
         <div
           id="app-loading"
@@ -34,8 +34,8 @@ export default function RootLayout({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "#352f2b",
-            color: "oklch(0.90 0.01 70)",
+            background: "#FEEBE7",
+            color: "#2E1F1B",
             fontSize: "1rem",
           }}
         >

@@ -5,7 +5,7 @@ import { WaveformVisualizer } from "@/components/waveform-visualizer"
 import type { HistoryEntry } from "@/lib/types"
 import type { Dictation } from "@/hooks/use-dictation"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { X, Clock, Copy, Check, Keyboard, Trash2 } from "lucide-react"
+import { Clock, Copy, Check, Trash2 } from "lucide-react"
 
 interface HomePageProps {
   dictation: Dictation
@@ -28,7 +28,6 @@ function dayLabel(date: Date, now: Date): string {
 
 export function HomePage({ dictation, history, sttModel, onDeleteHistory }: HomePageProps) {
   const { phase, audioLevels, duration, error, notice, lastText, modelStatus, modelError } = dictation
-  const [showBanner, setShowBanner] = useState(true)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const handleCopy = async (text: string, id: string) => {
@@ -52,79 +51,41 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
   return (
     <ScrollArea className="h-full min-h-0 flex-1">
       <div className="mx-auto min-h-full max-w-[860px] px-8 py-8">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
-            Welcome back
-          </h1>
-        </div>
-
-        {/* Recording banner / CTA */}
-        {showBanner && (
-          <div className="relative mt-6 overflow-hidden rounded-xl border border-border bg-banner p-6">
-            <button
-              onClick={() => setShowBanner(false)}
-              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
-              aria-label="Dismiss banner"
-            >
-              <X className="size-5" />
-            </button>
-            <div className="flex items-center gap-8">
-              <div className="flex flex-1 flex-col gap-3">
-                <h2 className="text-xl font-semibold text-banner-foreground text-pretty">
-                  Start dictating anywhere
-                </h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  <strong>Hold</strong> <kbd className="rounded border border-border bg-muted px-1 font-mono text-xs">Ctrl+D</kbd> to record; <strong>release</strong> to stop and paste. Text is always typed into the active app (Notes, Terminal, etc.).
-                </p>
-                <div className="flex items-center gap-3 pt-1">
-                  <Keyboard className="size-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">Text is typed into the focused app when you stop.</span>
-                </div>
-                {modelStatus === "loading" && (
-                  <p className="text-xs text-blue-400">
-                    Loading {sttModel} model (the first run downloads it from Hugging Face)...
-                  </p>
-                )}
-                {modelStatus === "error" && modelError && (
-                  <p className="text-xs text-red-400">
-                    Model error: {modelError}
-                  </p>
-                )}
-                <div className="flex items-center gap-4 pt-2">
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium text-foreground">
-                      {phase === "idle"
-                        ? "Hold Ctrl+D to start"
-                        : phase === "starting"
-                          ? "Starting microphone..."
-                          : isRecording
-                            ? "Listening... (release Ctrl+D to stop)"
-                            : "Transcribing..."}
-                    </span>
-                    {isRecording && (
-                      <span className="text-xs text-muted-foreground font-mono">
-                        {Math.floor(duration / 60)}:{(duration % 60).toString().padStart(2, "0")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {/* Waveform */}
-              <div className="hidden h-16 w-48 md:block">
-                <WaveformVisualizer
-                  levels={audioLevels}
-                  isRecording={isRecording}
-                />
-              </div>
-            </div>
+        {/* Dictation status */}
+        <div className="flex items-center gap-8 rounded-xl border border-border bg-banner p-6">
+          <div className="flex flex-1 flex-col gap-2">
+            <h2 className="text-xl font-semibold text-banner-foreground">
+              {phase === "idle"
+                ? "Hold Ctrl+D to dictate"
+                : phase === "starting"
+                  ? "Starting microphone…"
+                  : isRecording
+                    ? "Listening…"
+                    : "Transcribing…"}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {isRecording
+                ? `${Math.floor(duration / 60)}:${(duration % 60).toString().padStart(2, "0")} · release to paste`
+                : "Release to paste into the active app."}
+            </p>
+            {modelStatus === "loading" && (
+              <p className="text-xs text-muted-foreground">
+                Downloading {sttModel} model (first run only)…
+              </p>
+            )}
+            {modelStatus === "error" && modelError && (
+              <p className="text-xs text-destructive">Model error: {modelError}</p>
+            )}
           </div>
-        )}
+          <div className="hidden h-16 w-48 md:block">
+            <WaveformVisualizer levels={audioLevels} isRecording={isRecording} />
+          </div>
+        </div>
 
         {/* Status */}
         {notice && (
-          <div className="mt-4 rounded-lg border border-green-500/30 bg-green-500/5 px-4 py-2">
-            <p className="text-xs text-green-400">{notice}</p>
+          <div className="mt-4 rounded-lg border border-green-700/30 bg-green-700/5 px-4 py-2">
+            <p className="text-xs text-green-700">{notice}</p>
           </div>
         )}
 
