@@ -13,7 +13,12 @@ fn log_line(msg: &str) {
   let Some(home) = std::env::var_os("HOME") else { return };
   let dir = std::path::Path::new(&home).join("Library/Logs/VoxScribe");
   let _ = std::fs::create_dir_all(&dir);
-  if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("voxscribe.log")) {
+  let path = dir.join("voxscribe.log");
+  // Keep the log small: start over (keeping one old copy) once it passes 1 MB.
+  if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+    let _ = std::fs::rename(&path, dir.join("voxscribe.old.log"));
+  }
+  if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
     let secs = std::time::SystemTime::now()
       .duration_since(std::time::UNIX_EPOCH)
       .map(|d| d.as_secs_f64())

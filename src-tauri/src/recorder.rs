@@ -10,6 +10,8 @@ use tauri::{AppHandle, Emitter};
 
 /// Whisper expects 16 kHz mono.
 const TARGET_RATE: u32 = 16_000;
+/// Hard cap on one recording, so a missed key release can't grow memory forever.
+const MAX_SECONDS: usize = 10 * 60;
 
 struct Active {
   stop: Arc<AtomicBool>,
@@ -87,6 +89,7 @@ fn open_stream(samples: Arc<Mutex<Vec<f32>>>, level: Arc<AtomicU32>) -> Result<(
   let config: cpal::StreamConfig = supported.into();
   let channels = config.channels as usize;
   let rate = config.sample_rate.0;
+  let max_samples = MAX_SECONDS * rate as usize;
   let on_error = |e| eprintln!("microphone stream error: {e}");
 
   // Downmix to mono, append, and publish an RMS level for the waveform.
@@ -97,7 +100,8 @@ fn open_stream(samples: Arc<Mutex<Vec<f32>>>, level: Arc<AtomicU32>) -> Result<(
     let rms = (mono.iter().map(|s| s * s).sum::<f32>() / mono.len() as f32).sqrt();
     level.store(rms.to_bits(), Ordering::Relaxed);
     if let Ok(mut buf) = samples.lock() {
-      buf.extend_from_slice(&mono);
+      let room = max_samples.saturating_sub(buf.len());
+      buf.extend_from_slice(&mono[..mono.len().min(room)]);
     }
   };
   fn to_mono<T: Copy>(data: &[T], channels: usize, conv: impl Fn(T) -> f32) -> Vec<f32> {
