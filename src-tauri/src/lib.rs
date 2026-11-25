@@ -252,6 +252,12 @@ pub fn run() {
       let database = db::Db::open(app_data).map_err(|e| e.to_string())?;
       app.manage(database);
       app.manage(recorder::Recorder::default());
+
+      // Like other dictation apps, ask for Accessibility up front; macOS adds VoxScribe to the list.
+      #[cfg(target_os = "macos")]
+      if !accessibility_trusted() {
+        ax::prompt();
+      }
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
