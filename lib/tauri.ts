@@ -33,3 +33,14 @@ export async function openAccessibilitySettings(): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core")
   await invoke("open_accessibility_settings").catch(() => {})
 }
+
+/** Why the global Ctrl+D hotkey is unavailable, or null if it works. */
+export async function getHotkeyError(): Promise<string | null> {
+  if (!isTauri()) return null
+  try {
+    const { invoke } = await import("@tauri-apps/api/core")
+    return (await invoke<string | null>("hotkey_error")) ?? null
+  } catch {
+    return null
+  }
+}

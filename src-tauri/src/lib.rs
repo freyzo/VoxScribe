@@ -40,6 +40,14 @@ fn open_accessibility_settings() -> Result<(), String> {
   Ok(())
 }
 
+/// Set when Ctrl+D could not be registered (e.g. another app or VoxScribe copy already uses it).
+struct HotkeyError(std::sync::Mutex<Option<String>>);
+
+#[tauri::command]
+fn hotkey_error(state: tauri::State<HotkeyError>) -> Option<String> {
+  state.0.lock().ok().and_then(|e| e.clone())
+}
+
 const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste: Accessibility permission is off. \
 Open System Settings → Privacy & Security → Accessibility, remove VoxScribe, then add it again.";
 
@@ -162,7 +170,7 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
-      exit_app, inject_text, accessibility_trusted, open_accessibility_settings,
+      exit_app, inject_text, accessibility_trusted, open_accessibility_settings, hotkey_error,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
     ])
@@ -194,7 +202,7 @@ pub fn run() {
       // to avoid Tauri version API mismatches.
 
       let handle = app.handle().clone();
-      app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
+      let registered = app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
         match event.state {
           tauri_plugin_global_shortcut::ShortcutState::Pressed => {
             let _ = handle.emit("start_dictation", ());
@@ -203,7 +211,12 @@ pub fn run() {
             let _ = handle.emit("stop_dictation", ());
           }
         }
-      })?;
+      });
+      // Keep running without the hotkey instead of crashing; Home shows the reason.
+      let error = registered.err().map(|e| {
+        format!("Ctrl+D is already in use by another app (or another copy of VoxScribe is running). Quit it and reopen VoxScribe. ({e})")
+      });
+      app.manage(HotkeyError(std::sync::Mutex::new(error)));
       Ok(())
     })
     .run(tauri::generate_context!())
