@@ -19,11 +19,6 @@ interface DictionaryPageProps {
   onDeleteWord: (id: string) => void
 }
 
-const examples: [string, string][] = [
-  ["Figma Jam", "always spelled “Figma Jam”"],
-  ["jason -> Jayson", "replaces “jason” with “Jayson”"],
-]
-
 export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPageProps) {
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
@@ -58,7 +53,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-serif text-3xl font-medium text-foreground">
               Dictionary
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -133,24 +128,8 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
 
         {/* Word list */}
         <div className="mt-4 flex flex-col">
-          {filteredWords.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              {searchQuery ? (
-                <p className="text-sm text-muted-foreground">No words match your search.</p>
-              ) : (
-                <div className="flex flex-col gap-3 text-sm text-muted-foreground">
-                  <p>No words yet. Examples:</p>
-                  <ul className="flex flex-col gap-1.5 text-foreground">
-                    {examples.map(([entry, meaning]) => (
-                      <li key={entry}>
-                        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{entry}</code>
-                        <span className="ml-2 text-muted-foreground">{meaning}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+          {searchQuery && filteredWords.length === 0 && (
+            <p className="py-16 text-center text-sm text-muted-foreground">No words match your search.</p>
           )}
 
           {filteredWords.map((word) => (
