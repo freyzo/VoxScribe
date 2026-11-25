@@ -6,12 +6,14 @@ import { isTauri } from "@/lib/tauri"
  * Menu bar tray for the desktop app. Creates the tray icon and updates the tooltip while recording.
  */
 
-let trayRef: { setTooltip: (t: string) => Promise<void> } | null = null
+let trayRef: { setTooltip: (t: string) => Promise<void>; setTitle: (t: string | null) => Promise<void> } | null = null
 let initPromise: Promise<void> | null = null
 
 export function setTrayRecording(recording: boolean): void {
   if (!trayRef) return
   trayRef.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe").catch(() => {})
+  // Visible in the menu bar while another app is focused.
+  trayRef.setTitle(recording ? "● Rec" : null).catch(() => {})
 }
 
 export function initTray(): Promise<void> {
@@ -59,7 +61,7 @@ async function createTray(): Promise<void> {
       })
     }
     const t = tray
-    trayRef = { setTooltip: (text) => t.setTooltip(text) }
+    trayRef = { setTooltip: (text) => t.setTooltip(text), setTitle: (text) => t.setTitle(text) }
   } catch (e) {
     console.warn("Tray init failed:", e)
   }

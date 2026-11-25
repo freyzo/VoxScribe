@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { isAccessibilityTrusted, openAccessibilitySettings } from "@/lib/tauri"
 import { WaveformVisualizer } from "@/components/waveform-visualizer"
 import type { HistoryEntry } from "@/lib/types"
 import type { Dictation } from "@/hooks/use-dictation"
@@ -29,6 +30,19 @@ function dayLabel(date: Date, now: Date): string {
 export function HomePage({ dictation, history, sttModel, onDeleteHistory }: HomePageProps) {
   const { phase, audioLevels, duration, error, notice, lastText, modelStatus, modelError } = dictation
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [canPaste, setCanPaste] = useState(true)
+
+  // Re-check until permission is granted (macOS doesn't notify us when it changes).
+  useEffect(() => {
+    let active = true
+    const check = () => isAccessibilityTrusted().then((ok) => active && setCanPaste(ok))
+    check()
+    const id = setInterval(check, 2000)
+    return () => {
+      active = false
+      clearInterval(id)
+    }
+  }, [])
 
   const handleCopy = async (text: string, id: string) => {
     await navigator.clipboard.writeText(text)
@@ -51,6 +65,20 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
   return (
     <ScrollArea className="h-full min-h-0 flex-1">
       <div className="mx-auto min-h-full max-w-[860px] px-8 py-8">
+        {!canPaste && (
+          <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+            <p className="text-sm text-foreground">
+              Turn on <strong>Accessibility</strong> for VoxScribe so it can paste. If it&apos;s already on, remove it and add it again.
+            </p>
+            <button
+              onClick={() => void openAccessibilitySettings()}
+              className="shrink-0 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Open Settings
+            </button>
+          </div>
+        )}
+
         {/* Dictation status */}
         <div className="flex items-center gap-8 rounded-xl border border-border bg-banner p-6">
           <div className="flex flex-1 flex-col gap-2">
