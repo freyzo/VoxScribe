@@ -137,7 +137,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
               key={word.id}
               className="group flex items-center justify-between border-b border-border px-2 py-4"
             >
-              <span className="text-sm text-foreground">{word.word}</span>
+              <span className="font-serif text-base text-foreground">{word.word}</span>
               <button
                 onClick={() => onDeleteWord(word.id)}
                 className="rounded-lg p-1.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100"
