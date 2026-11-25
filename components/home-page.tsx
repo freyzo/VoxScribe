@@ -101,7 +101,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
           <div className="mt-4 flex max-h-48 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4">
             <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-relaxed text-foreground">{lastText}</p>
+                <p className="font-serif text-base leading-relaxed text-foreground">{lastText}</p>
               </div>
               <button
                 onClick={() => handleCopy(lastText, "latest")}
@@ -140,7 +140,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
                         </div>
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
                           <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-                            <p className="max-h-32 min-w-0 flex-1 overflow-y-auto text-sm leading-relaxed text-foreground">
+                            <p className="max-h-32 min-w-0 flex-1 overflow-y-auto font-serif text-base leading-relaxed text-foreground">
                               {displayText}
                             </p>
                             <button
