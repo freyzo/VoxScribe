@@ -3,17 +3,48 @@
 import { isTauri } from "@/lib/tauri"
 
 /**
- * Menu bar tray for the desktop app. Creates the tray icon and updates the tooltip while recording.
+ * Menu bar tray for the desktop app. While recording, the logo turns orange and its bars animate.
  */
 
-let trayRef: { setTooltip: (t: string) => Promise<void>; setTitle: (t: string | null) => Promise<void> } | null = null
+type Tray = import("@tauri-apps/api/tray").TrayIcon
+
+const RECORDING_FRAMES = 6
+const FRAME_MS = 140
+
+let tray: Tray | null = null
+let idleIcon: Uint8Array | null = null
+let recordingFrames: Uint8Array[] = []
+let animation: ReturnType<typeof setInterval> | null = null
 let initPromise: Promise<void> | null = null
 
+async function loadPng(path: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await fetch(path)).arrayBuffer())
+}
+
 export function setTrayRecording(recording: boolean): void {
-  if (!trayRef) return
-  trayRef.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe").catch(() => {})
-  // Visible in the menu bar while another app is focused.
-  trayRef.setTitle(recording ? "● Rec" : null).catch(() => {})
+  const t = tray
+  if (!t || !idleIcon) return
+  t.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe").catch(() => {})
+  if (animation) {
+    clearInterval(animation)
+    animation = null
+  }
+  if (recording && recordingFrames.length) {
+    let frame = 0
+    // Colored frames, so turn off template tinting while they play.
+    t.setIconAsTemplate(false)
+      .then(() => t.setIcon(recordingFrames[0]))
+      .catch(() => {})
+    animation = setInterval(() => {
+      frame = (frame + 1) % recordingFrames.length
+      t.setIcon(recordingFrames[frame]).catch(() => {})
+    }, FRAME_MS)
+  } else {
+    const icon = idleIcon
+    t.setIcon(icon)
+      .then(() => t.setIconAsTemplate(true))
+      .catch(() => {})
+  }
 }
 
 export function initTray(): Promise<void> {
@@ -46,15 +77,20 @@ async function createTray(): Promise<void> {
     })
 
     // Same logo as the sidebar, as a template image so macOS tints it for light/dark menu bars.
-    const icon = new Uint8Array(await (await fetch("/tray-icon.png")).arrayBuffer())
+    const icon = await loadPng("/tray-icon.png")
+    idleIcon = icon
+    recordingFrames = await Promise.all(
+      Array.from({ length: RECORDING_FRAMES }, (_, i) => loadPng(`/tray-recording-${i}.png`))
+    )
 
     // Reuse the tray across webview reloads instead of adding a second icon.
-    let tray = await TrayIcon.getById("voxscribe")
-    if (tray) {
-      await tray.setMenu(menu)
-      await tray.setIcon(icon)
+    let existing = await TrayIcon.getById("voxscribe")
+    if (existing) {
+      await existing.setMenu(menu)
+      await existing.setIcon(icon)
+      await existing.setTitle(null)
     } else {
-      tray = await TrayIcon.new({
+      existing = await TrayIcon.new({
         id: "voxscribe",
         icon,
         iconAsTemplate: true,
@@ -63,9 +99,8 @@ async function createTray(): Promise<void> {
         showMenuOnLeftClick: true,
       })
     }
-    await tray.setIconAsTemplate(true)
-    const t = tray
-    trayRef = { setTooltip: (text) => t.setTooltip(text), setTitle: (text) => t.setTitle(text) }
+    await existing.setIconAsTemplate(true)
+    tray = existing
   } catch (e) {
     console.warn("Tray init failed:", e)
   }
