@@ -24,7 +24,7 @@ Sources:
 
 - **English only for now.** Other languages are planned; the language setting lives in `lib/types.ts` (`SourceLanguage`) and the `source_language` history column.
 - Hold **Control+D** anywhere (any app, any VoxScribe page) to record; release to transcribe and paste into the focused app.
-  **● Rec** shows in the menu bar while recording.
+  While recording, the menu bar icon turns orange and its bars animate.
 - On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Model page.
 - Dictionary (similar to Wispr Flow's):
   - Words are passed to Whisper as a prompt (`<|startofprev|>`) so it leans toward your spellings.
