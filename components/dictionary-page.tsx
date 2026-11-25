@@ -57,7 +57,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
               Dictionary
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Words and names VoxScribe should always spell your way.
+              Your words, spelled your way.
             </p>
           </div>
           <Button
