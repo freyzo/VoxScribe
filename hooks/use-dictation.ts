@@ -7,7 +7,7 @@ import { preloadWorker, transcribeInWorker } from "@/lib/transcription-worker-cl
 import { injectTextIntoActiveApp, preloadTauriInject } from "@/lib/inject-text"
 import { setTrayRecording } from "@/lib/tray"
 import { logEvent, revealWindow } from "@/lib/tauri"
-import { applyDictionary, collapseRepetition } from "@/lib/text-edit"
+import { applyDictionary, collapseRepetition, vocabularyFromDictionary } from "@/lib/text-edit"
 
 export type DictationPhase = "idle" | "starting" | "recording" | "processing"
 export type ModelStatus = "loading" | "ready" | "error"
@@ -67,7 +67,9 @@ export function useDictation(options: DictationOptions) {
       if (!sttModel) return
       let rawText: string
       try {
-        rawText = collapseRepetition(await transcribeInWorker(sttModel, samples))
+        rawText = collapseRepetition(
+          await transcribeInWorker(sttModel, samples, vocabularyFromDictionary(dictionaryWords))
+        )
       } catch (err) {
         logEvent(`transcription failed: ${String(err)}`)
         setError(err instanceof Error ? err.message : "Transcription failed")

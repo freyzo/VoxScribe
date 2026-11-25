@@ -70,6 +70,7 @@ export async function preloadWorker(modelId: string): Promise<void> {
   await request({ type: "preload", modelId })
 }
 
-export function transcribeInWorker(modelId: string, audio: Float32Array): Promise<string> {
-  return request({ type: "transcribe", modelId, audio }, [audio.buffer])
+/** `vocabulary` (dictionary words) is passed to Whisper as a prompt to bias it toward those spellings. */
+export function transcribeInWorker(modelId: string, audio: Float32Array, vocabulary: string[] = []): Promise<string> {
+  return request({ type: "transcribe", modelId, audio, vocabulary }, [audio.buffer])
 }
