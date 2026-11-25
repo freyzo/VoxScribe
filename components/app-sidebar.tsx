@@ -38,9 +38,9 @@ function VoxScribeLogo({ className }: { className?: string }) {
 
 export function AppSidebar({ activePage, onPageChange }: AppSidebarProps) {
   return (
-    <aside className="flex h-full w-[220px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
-      {/* Logo */}
-      <div className="flex items-center gap-2.5 px-5 pt-6 pb-8">
+    <aside className="flex h-full w-[220px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar glass:border-black/5 glass:bg-transparent">
+      {/* Logo (extra top space in the app for the window buttons) */}
+      <div className="flex items-center gap-2.5 px-5 pt-6 pb-8 glass:pt-12">
         <VoxScribeLogo className="text-primary" />
         <span className="font-serif text-xl font-medium text-sidebar-foreground">
           VoxScribe
@@ -59,8 +59,8 @@ export function AppSidebar({ activePage, onPageChange }: AppSidebarProps) {
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-sidebar-accent text-sidebar-foreground"
-                  : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                  ? "bg-sidebar-accent text-sidebar-foreground glass:bg-black/[0.06]"
+                  : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground glass:hover:bg-black/[0.04]"
               )}
             >
               <Icon className="size-[18px]" />

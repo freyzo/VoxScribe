@@ -123,10 +123,12 @@ export default function VoxScribeApp() {
 
   return (
     <AppErrorBoundary>
-      <main className="flex h-screen bg-background">
+      <main className="relative flex h-screen bg-background glass:bg-transparent">
+        {/* The title bar is transparent in the app; this strip keeps the window draggable. */}
+        <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-10 h-7" />
         <AppSidebar activePage={activePage} onPageChange={setActivePage} />
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden glass:bg-background/75">
         {activePage === "home" && (
           <HomePage
             dictation={dictation}

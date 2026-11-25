@@ -104,7 +104,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
 
         {/* Add word input */}
         {showAddInput && (
-          <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+          <div className="mt-4 flex items-center gap-3 rounded-lg border border-border bg-card p-4 glass:border-white/70 glass:bg-white/55 glass:shadow-sm glass:backdrop-blur-xl">
             <Input
               placeholder='Word or phrase, or "from -> to"'
               value={newWord}

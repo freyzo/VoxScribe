@@ -28,7 +28,7 @@ export function ModelPage({ settings, onChange }: ModelPageProps) {
                 key={model.value}
                 onClick={() => onChange({ sttModel: model.value })}
                 className={cn(
-                  "flex flex-col items-start gap-1.5 rounded-xl border bg-card p-4 text-left transition-all",
+                  "flex flex-col items-start gap-1.5 rounded-xl border bg-card p-4 text-left transition-all glass:bg-white/55 glass:backdrop-blur-xl",
                   isActive ? "border-primary shadow-sm" : "border-border hover:border-muted-foreground/30"
                 )}
               >

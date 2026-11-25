@@ -20,11 +20,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" style={{ backgroundColor: "#FAF9F5" }}>
-      <body
-        className={`${serif.variable} font-sans antialiased`}
-        style={{ backgroundColor: "var(--background, #FAF9F5)" }}
-      >
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* In the desktop app, enable the glass styles before first paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "if('__TAURI_INTERNALS__' in window)document.documentElement.classList.add('glass')",
+          }}
+        />
+      </head>
+      <body className={`${serif.variable} font-sans antialiased`}>
         <div
           id="app-loading"
           style={{
@@ -33,7 +38,7 @@ export default function RootLayout({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "#FAF9F5",
+            background: "var(--background)",
             color: "#3D3929",
             fontSize: "1rem",
           }}
