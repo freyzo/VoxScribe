@@ -25,7 +25,12 @@ Sources:
 - **English only for now.** Other languages are planned; the language setting lives in `lib/types.ts` (`SourceLanguage`) and the `source_language` history column.
 - Hold **Control+D** anywhere (any app, any VoxScribe page) to record; release to transcribe and paste into the focused app.
 - On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Model page.
-- Dictionary: plain words fix spelling/capitalization (e.g. `Figma`), and `from -> to` entries replace text.
+- Dictionary (similar to Wispr Flow's):
+  - Words are passed to Whisper as a prompt (`<|startofprev|>`) so it leans toward your spellings.
+  - After transcription, a plain entry is enforced: exact matches get its capitalization, sound-alikes are
+    replaced (a Metaphone-style sound key + spelling distance, e.g. "Jason" -> `json`), and acronyms also match
+    spelled-out letters ("X P I A" -> `XPIA`).
+  - `from -> to` entries replace text.
 - History of past dictations grouped by day, with copy and delete.
 - Menu bar tray icon with a start/stop dictation item.
 - Settings are saved locally; dictionary and history are stored in SQLite.
