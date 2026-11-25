@@ -33,7 +33,7 @@ Sources:
 ## Architecture
 
 ```text
-Mic (Web Audio API, 16 kHz)
+Mic (native capture in Rust via cpal, resampled to 16 kHz mono)
   -> Web Worker: transformers.js Whisper (tiny.en / small.en)
   -> repetition cleanup + dictionary (lib/text-edit.ts)
   -> Rust command inject_text: clipboard (arboard) + Cmd+V (enigo) into the active app
@@ -67,7 +67,7 @@ components/
 └── ui/                         # button, input, scroll-area
 hooks/
 ├── use-dictation.ts            # global dictation controller (hotkey, Tauri events, pipeline)
-└── use-audio-engine.ts         # mic capture + levels
+└── use-audio-engine.ts         # mic capture (native in the app, Web Audio in a browser)
 lib/
 ├── text-edit.ts                # repetition cleanup, dictionary rules
 ├── transcription-worker-client.ts
@@ -82,6 +82,7 @@ scripts/
 src-tauri/
 ├── src/lib.rs                  # commands, global shortcut, inject_text
 ├── src/db.rs                   # SQLite
+├── src/recorder.rs             # native microphone capture (cpal)
 ├── capabilities/default.json
 ├── Info.plist                  # microphone usage description
 └── tauri.conf.json

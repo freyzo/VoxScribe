@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef, useCallback, useEffect } from "react"
+import { isTauri } from "@/lib/tauri"
 
 export interface AudioEngineState {
   audioLevels: number[]
@@ -11,9 +12,14 @@ export interface AudioEngineState {
 export interface AudioEngineActions {
   /** Resolves true once the mic is capturing, false if it could not start. */
   startRecording: () => Promise<boolean>
-  stopRecording: () => void
-  getAudioData: () => Float32Array | null
+  /** Stops recording and returns 16 kHz mono samples (null if nothing was captured). */
+  stopRecording: () => Promise<Float32Array | null>
 }
+
+/**
+ * In the desktop app the microphone is recorded natively (src-tauri/src/recorder.rs), which keeps
+ * working while the window is hidden. In a plain browser it falls back to Web Audio.
+ */
 
 export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   const [audioLevels, setAudioLevels] = useState<number[]>(Array(64).fill(0))
@@ -28,6 +34,16 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   const animationFrameRef = useRef<number | null>(null)
   const durationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const startTimeRef = useRef<number>(0)
+  const nativeRef = useRef(false)
+  const unlistenLevelRef = useRef<(() => void) | null>(null)
+
+  const startTimer = useCallback(() => {
+    startTimeRef.current = Date.now()
+    setDuration(0)
+    durationIntervalRef.current = setInterval(() => {
+      setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000))
+    }, 100)
+  }, [])
 
   const updateLevels = useCallback(() => {
     if (!analyserRef.current) return
@@ -53,8 +69,27 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   }, [])
 
   const startRecording = useCallback(async (): Promise<boolean> => {
+    setError(null)
+    if (isTauri()) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core")
+        const { listen } = await import("@tauri-apps/api/event")
+        unlistenLevelRef.current = await listen<number>("audio_level", (e) => {
+          const level = Math.min(1, e.payload * 6)
+          setAudioLevels((prev) => [...prev.slice(1), level])
+        })
+        await invoke("start_recording")
+        nativeRef.current = true
+        startTimer()
+        return true
+      } catch (err) {
+        unlistenLevelRef.current?.()
+        unlistenLevelRef.current = null
+        setError(String(err))
+        return false
+      }
+    }
     try {
-      setError(null)
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -89,24 +124,16 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
       analyser.connect(processor)
       processor.connect(audioContext.destination)
 
-      startTimeRef.current = Date.now()
-      setDuration(0)
-
-      // Start level monitoring
       updateLevels()
-
-      // Start duration timer
-      durationIntervalRef.current = setInterval(() => {
-        setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000))
-      }, 100)
+      startTimer()
       return true
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to access microphone")
       return false
     }
-  }, [updateLevels])
+  }, [updateLevels, startTimer])
 
-  const stopRecording = useCallback(() => {
+  const stopRecording = useCallback(async (): Promise<Float32Array | null> => {
     // Stop animation frame
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current)
@@ -139,9 +166,22 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
 
     analyserRef.current = null
     setAudioLevels(Array(64).fill(0))
-  }, [])
 
-  const getAudioData = useCallback((): Float32Array | null => {
+    if (nativeRef.current) {
+      nativeRef.current = false
+      unlistenLevelRef.current?.()
+      unlistenLevelRef.current = null
+      try {
+        const { invoke } = await import("@tauri-apps/api/core")
+        const buffer = await invoke<ArrayBuffer>("stop_recording")
+        const samples = new Float32Array(buffer)
+        return samples.length > 0 ? samples : null
+      } catch (err) {
+        setError(String(err))
+        return null
+      }
+    }
+
     if (audioChunksRef.current.length === 0) return null
 
     const totalLength = audioChunksRef.current.reduce(
@@ -173,6 +213,7 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
       if (audioContextRef.current) {
         audioContextRef.current.close()
       }
+      unlistenLevelRef.current?.()
     }
   }, [])
 
@@ -182,6 +223,5 @@ export function useAudioEngine(): AudioEngineState & AudioEngineActions {
     error,
     startRecording,
     stopRecording,
-    getAudioData,
   }
 }
