@@ -20,7 +20,6 @@ export interface AudioEngineActions {
  * In the desktop app the microphone is recorded natively (src-tauri/src/recorder.rs), which keeps
  * working while the window is hidden. In a plain browser it falls back to Web Audio.
  */
-
 export function useAudioEngine(): AudioEngineState & AudioEngineActions {
   const [audioLevels, setAudioLevels] = useState<number[]>(Array(64).fill(0))
   const [duration, setDuration] = useState(0)

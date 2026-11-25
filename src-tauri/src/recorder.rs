@@ -54,9 +54,15 @@ impl Recorder {
       })
     };
 
-    let sample_rate = ready_rx
-      .recv_timeout(Duration::from_secs(5))
-      .map_err(|_| "Microphone did not start".to_string())??;
+    let sample_rate = match ready_rx.recv_timeout(Duration::from_secs(5)) {
+      Ok(Ok(rate)) => rate,
+      Ok(Err(e)) => return Err(e),
+      Err(_) => {
+        // Tell the thread to close the stream if it opens late, so the mic isn't left on.
+        stop.store(true, Ordering::Relaxed);
+        return Err("Microphone did not start".to_string());
+      }
+    };
     *active = Some(Active { stop, samples, sample_rate, thread });
     Ok(())
   }

@@ -3,12 +3,11 @@ import { Source_Serif_4 } from 'next/font/google'
 import { TrayInit } from '@/components/tray-init'
 import './globals.css'
 
-
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif-face', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'VoxScribe - Local AI Voice Dictation',
-  description: 'Privacy-first AI voice dictation powered by local models. Real-time speech-to-text with intelligent editing.',
+  description: 'Private, on-device English voice dictation for macOS.',
 }
 
 export const viewport: Viewport = {

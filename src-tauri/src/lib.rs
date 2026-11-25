@@ -1,8 +1,14 @@
 mod db;
 mod recorder;
 
+use std::thread;
+use std::time::Duration;
+use tauri::Emitter;
+use tauri::Manager;
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
 /// Append a line to ~/Library/Logs/VoxScribe/voxscribe.log so failures can be diagnosed after the fact.
-pub fn log_line(msg: &str) {
+fn log_line(msg: &str) {
   use std::io::Write;
   let Some(home) = std::env::var_os("HOME") else { return };
   let dir = std::path::Path::new(&home).join("Library/Logs/VoxScribe");
@@ -20,12 +26,6 @@ pub fn log_line(msg: &str) {
 fn log_event(message: String) {
   log_line(&format!("ui: {message}"));
 }
-
-use std::thread;
-use std::time::Duration;
-use tauri::Emitter;
-use tauri::Manager;
-use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 #[tauri::command]
 fn exit_app() {
@@ -135,8 +135,8 @@ const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste yet: turn on Accessibil
 (click Open Settings on Home).";
 
 /// Paste the given text into the currently focused app (Notes, Terminal, etc.)
-/// by copying it to the clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
-/// Our window is hidden first so the previously focused app receives the paste.
+/// by copying it to the clipboard and simulating Cmd+V.
+/// If VoxScribe itself is focused, its window is hidden first so the previous app receives the paste.
 /// Async so the webview and main thread are not blocked while we wait for focus.
 #[tauri::command]
 async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
@@ -161,13 +161,16 @@ fn inject_text_blocking(app: tauri::AppHandle, text: String) -> Result<(), Strin
   let saved = clipboard.get_text().ok();
   clipboard.set_text(text.clone()).map_err(|e| e.to_string())?;
 
+  // Only step aside when we have focus; re-showing a background window would steal focus after the paste.
   let main = app.get_webview_window("main");
-  let was_visible = main.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
-  if let Some(win) = &main {
-    let _ = win.hide();
+  let was_focused = main.as_ref().and_then(|w| w.is_focused().ok()).unwrap_or(false);
+  if was_focused {
+    if let Some(win) = &main {
+      let _ = win.hide();
+    }
+    // Give macOS time to hand focus back to the previous app.
+    thread::sleep(Duration::from_millis(100));
   }
-  // Give macOS time to hand focus back to the previous app.
-  thread::sleep(Duration::from_millis(100));
 
   // Synthesize the keystrokes on the main thread (macOS keyboard-layout APIs require it).
   let (tx, rx) = std::sync::mpsc::channel();
@@ -189,7 +192,7 @@ fn inject_text_blocking(app: tauri::AppHandle, text: String) -> Result<(), Strin
         }
       }
     }
-    if was_visible {
+    if was_focused {
       if let Some(win) = main {
         let _ = win.show();
       }
@@ -293,10 +296,7 @@ pub fn run() {
             .build(),
         )?;
       }
-      // --- Menu bar tray icon (created from JS in lib/tray.ts) ---
-      // Rust setup only handles global shortcut; tray is initialized from frontend
-      // to avoid Tauri version API mismatches.
-
+      // The menu bar tray icon is created from the frontend (lib/tray.ts).
       let handle = app.handle().clone();
       let registered = app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
         match event.state {

@@ -10,6 +10,7 @@ import { SOURCE_LANGUAGE, type HistoryEntry, type SourceLanguage } from "@/lib/t
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "@/lib/settings"
 import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd, dbHistoryDelete, parseDbTimestamp, type DbHistoryEntry } from "@/lib/db"
 import { useDictation, type DictationResult } from "@/hooks/use-dictation"
+import { isTauri, logEvent } from "@/lib/tauri"
 
 const LOCAL_ID_PREFIX = "local-"
 
@@ -57,7 +58,6 @@ export default function VoxScribeApp() {
           rows.map((r) => ({
             id: String(r.id),
             word: r.word,
-            type: r.type as "manual" | "learned",
             createdAt: parseDbTimestamp(r.createdAt),
           }))
         )
@@ -74,10 +74,14 @@ export default function VoxScribeApp() {
     let entry: DictionaryWord
     try {
       const row = await dbDictAdd(word, "manual")
-      entry = { id: String(row.id), word: row.word, type: "manual", createdAt: parseDbTimestamp(row.createdAt) }
-    } catch {
-      // Not in Tauri: keep it in memory only.
-      entry = { id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`, word, type: "manual", createdAt: new Date() }
+      entry = { id: String(row.id), word: row.word, createdAt: parseDbTimestamp(row.createdAt) }
+    } catch (err) {
+      // In the app a failed save must not look saved; in a plain browser keep it in memory.
+      if (isTauri()) {
+        logEvent(`dict_add failed: ${String(err)}`)
+        return
+      }
+      entry = { id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`, word, createdAt: new Date() }
     }
     setWords((prev) => [entry, ...prev.filter((w) => w.id !== entry.id)])
   }, [])
@@ -92,8 +96,9 @@ export default function VoxScribeApp() {
     let entry: HistoryEntry
     try {
       entry = historyFromDb(await dbHistoryAdd(rawText, editedText, SOURCE_LANGUAGE))
-    } catch {
-      // Not in Tauri: keep it in memory only.
+    } catch (err) {
+      // Still show it this session; outside the app history is never saved.
+      if (isTauri()) logEvent(`history_add failed: ${String(err)}`)
       entry = {
         id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`,
         rawText,

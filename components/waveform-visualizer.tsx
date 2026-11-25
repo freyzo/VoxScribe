@@ -27,9 +27,14 @@ export function WaveformVisualizer({
 
     const dpr = window.devicePixelRatio || 1
     const rect = canvas.getBoundingClientRect()
-    canvas.width = rect.width * dpr
-    canvas.height = rect.height * dpr
-    ctx.scale(dpr, dpr)
+    // Reallocating the canvas every frame is expensive; only do it when the size changes.
+    const w = Math.round(rect.width * dpr)
+    const h = Math.round(rect.height * dpr)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     const width = rect.width
     const height = rect.height

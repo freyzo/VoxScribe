@@ -108,7 +108,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
             </p>
             {modelStatus === "loading" && (
               <p className="text-xs text-muted-foreground">
-                Downloading {sttModel} model (first run only)…
+                Loading the {sttModel === "whisper-small" ? "Small" : "Tiny"} speech model (first use downloads it)…
               </p>
             )}
             {modelStatus === "error" && modelError && (
