@@ -78,7 +78,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
         {!canPaste && (
           <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
             <p className="text-sm text-foreground">
-              Turn on <strong>Accessibility</strong> for VoxScribe so it can paste. If it&apos;s already on, remove it and add it again.
+              Turn on <strong>Accessibility</strong> for VoxScribe so it can paste into other apps.
             </p>
             <button
               onClick={() => void openAccessibilitySettings()}

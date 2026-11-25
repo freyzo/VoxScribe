@@ -109,7 +109,9 @@ pnpm typecheck     # TypeScript check
 2. **Accessibility**: required to paste into other apps. Add the app under System Settings → Privacy & Security → Accessibility.
    - Dev build: click **+**, press Cmd+Shift+G, go to `src-tauri/target/debug` and select **voxscribe**.
    - Built app: add **VoxScribe**.
-   - The app is not code-signed, so macOS forgets these permissions after every rebuild. If paste stops working,
-     remove VoxScribe from the Accessibility list and add it again. Home shows a banner when the permission is missing.
+   - Easiest: click **Open Settings** on the Home banner; macOS adds VoxScribe to the list and you switch it on.
+   - `pnpm tauri:build` signs the app with a local self-signed certificate (`scripts/macos-sign.sh`, created on
+     first run in `~/Library/Application Support/VoxScribe-signing`). The stable signature means macOS keeps the
+     Microphone and Accessibility permissions across rebuilds. It is not a Developer ID, so it's for local use only.
 3. VoxScribe has no Dock icon. Open its window from the menu bar tray icon. Closing the window only hides it;
    Ctrl+D keeps working. Quit from the tray menu.
