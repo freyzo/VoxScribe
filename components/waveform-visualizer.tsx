@@ -89,11 +89,11 @@ function drawBars(
     const x = i * (barWidth + gap)
     const y = centerY - barHeight / 2
 
-    // Accent color (#D2603A); louder bars are more opaque
+    // Accent color (#C96442); louder bars are more opaque
     const intensity = Math.min(1, level * 2)
-    const r = 210
-    const g = 96
-    const b = 58
+    const r = 201
+    const g = 100
+    const b = 66
     const alpha = isRecording ? 0.35 + intensity * 0.65 : 0.15
 
     ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`

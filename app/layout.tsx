@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Geist_Mono } from 'next/font/google'
+import { Source_Serif_4 } from 'next/font/google'
 import { TrayInit } from '@/components/tray-init'
 import './globals.css'
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+
+const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif-face', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'VoxScribe - Local AI Voice Dictation',
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FEEBE7',
+  themeColor: '#FAF9F5',
 }
 
 export default function RootLayout({
@@ -21,10 +21,10 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" style={{ backgroundColor: "#FEEBE7" }}>
+    <html lang="en" style={{ backgroundColor: "#FAF9F5" }}>
       <body
-        className={`${inter.variable} ${geistMono.variable} font-sans antialiased`}
-        style={{ backgroundColor: "var(--background, #FEEBE7)" }}
+        className={`${serif.variable} font-sans antialiased`}
+        style={{ backgroundColor: "var(--background, #FAF9F5)" }}
       >
         <div
           id="app-loading"
@@ -34,8 +34,8 @@ export default function RootLayout({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "#FEEBE7",
-            color: "#2E1F1B",
+            background: "#FAF9F5",
+            color: "#3D3929",
             fontSize: "1rem",
           }}
         >

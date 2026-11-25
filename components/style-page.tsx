@@ -76,7 +76,7 @@ export function StylePage({ settings, onChange }: StylePageProps) {
   return (
     <ScrollArea className="h-full min-h-0 flex-1">
       <div className="mx-auto min-h-full max-w-[860px] px-8 py-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Style</h1>
+        <h1 className="font-serif text-3xl font-medium text-foreground">Style</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose the English speech model and how VoxScribe cleans up your text. Editing is rule-based and runs locally.
         </p>

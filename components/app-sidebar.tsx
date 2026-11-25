@@ -42,7 +42,7 @@ export function AppSidebar({ activePage, onPageChange }: AppSidebarProps) {
       {/* Logo */}
       <div className="flex items-center gap-2.5 px-5 pt-6 pb-8">
         <VoxScribeLogo className="text-primary" />
-        <span className="text-lg font-semibold tracking-tight text-sidebar-foreground">
+        <span className="font-serif text-xl font-medium text-sidebar-foreground">
           VoxScribe
         </span>
       </div>

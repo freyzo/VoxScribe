@@ -54,7 +54,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
         {/* Dictation status */}
         <div className="flex items-center gap-8 rounded-xl border border-border bg-banner p-6">
           <div className="flex flex-1 flex-col gap-2">
-            <h2 className="text-xl font-semibold text-banner-foreground">
+            <h2 className="font-serif text-2xl font-medium text-banner-foreground">
               {phase === "idle"
                 ? "Hold Ctrl+D to dictate"
                 : phase === "starting"
