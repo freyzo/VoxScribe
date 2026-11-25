@@ -44,3 +44,11 @@ export async function getHotkeyError(): Promise<string | null> {
     return null
   }
 }
+
+/** Write a line to the app log (~/Library/Logs/VoxScribe/voxscribe.log). */
+export function logEvent(message: string): void {
+  if (!isTauri()) return
+  import("@tauri-apps/api/core")
+    .then(({ invoke }) => invoke("log_event", { message }))
+    .catch(() => {})
+}

@@ -1,6 +1,26 @@
 mod db;
 mod recorder;
 
+/// Append a line to ~/Library/Logs/VoxScribe/voxscribe.log so failures can be diagnosed after the fact.
+pub fn log_line(msg: &str) {
+  use std::io::Write;
+  let Some(home) = std::env::var_os("HOME") else { return };
+  let dir = std::path::Path::new(&home).join("Library/Logs/VoxScribe");
+  let _ = std::fs::create_dir_all(&dir);
+  if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("voxscribe.log")) {
+    let secs = std::time::SystemTime::now()
+      .duration_since(std::time::UNIX_EPOCH)
+      .map(|d| d.as_secs_f64())
+      .unwrap_or(0.0);
+    let _ = writeln!(f, "{secs:.3} {msg}");
+  }
+}
+
+#[tauri::command]
+fn log_event(message: String) {
+  log_line(&format!("ui: {message}"));
+}
+
 use std::thread;
 use std::time::Duration;
 use tauri::Emitter;
@@ -89,13 +109,16 @@ fn open_accessibility_settings() -> Result<(), String> {
 
 #[tauri::command]
 async fn start_recording(app: tauri::AppHandle, recorder: tauri::State<'_, recorder::Recorder>) -> Result<(), String> {
-  recorder.start(app)
+  let result = recorder.start(app);
+  log_line(&format!("start_recording -> {result:?}"));
+  result
 }
 
 /// Returns 16 kHz mono f32 samples as raw little-endian bytes (an ArrayBuffer in JS).
 #[tauri::command]
 async fn stop_recording(recorder: tauri::State<'_, recorder::Recorder>) -> Result<tauri::ipc::Response, String> {
   let samples = recorder.stop()?;
+  log_line(&format!("stop_recording: {} samples ({:.1}s)", samples.len(), samples.len() as f32 / 16000.0));
   let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
   Ok(tauri::ipc::Response::new(bytes))
 }
@@ -121,11 +144,16 @@ async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> 
     return Ok(());
   }
   if !accessibility_trusted() {
+    log_line("inject_text: blocked, accessibility not trusted");
     return Err(ACCESSIBILITY_ERROR.to_string());
   }
-  tauri::async_runtime::spawn_blocking(move || inject_text_blocking(app, text))
+  let len = text.chars().count();
+  let result = tauri::async_runtime::spawn_blocking(move || inject_text_blocking(app, text))
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+  log_line(&format!("inject_text: {len} chars -> {result:?}"));
+  result
 }
 
 fn inject_text_blocking(app: tauri::AppHandle, text: String) -> Result<(), String> {
@@ -230,7 +258,7 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
-      exit_app, inject_text, accessibility_trusted, open_accessibility_settings, hotkey_error,
+      exit_app, inject_text, accessibility_trusted, open_accessibility_settings, hotkey_error, log_event,
       start_recording, stop_recording,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
@@ -273,9 +301,11 @@ pub fn run() {
       let registered = app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
         match event.state {
           tauri_plugin_global_shortcut::ShortcutState::Pressed => {
+            log_line("hotkey: pressed");
             let _ = handle.emit("start_dictation", ());
           }
           tauri_plugin_global_shortcut::ShortcutState::Released => {
+            log_line("hotkey: released");
             let _ = handle.emit("stop_dictation", ());
           }
         }
@@ -284,6 +314,12 @@ pub fn run() {
       let error = registered.err().map(|e| {
         format!("Ctrl+D is already in use by another app (or another copy of VoxScribe is running). Quit it and reopen VoxScribe. ({e})")
       });
+      log_line(&format!(
+        "startup: version {} accessibility_trusted={} hotkey={}",
+        app.package_info().version,
+        accessibility_trusted(),
+        error.as_deref().unwrap_or("registered Control+D")
+      ));
       app.manage(HotkeyError(std::sync::Mutex::new(error)));
       Ok(())
     })

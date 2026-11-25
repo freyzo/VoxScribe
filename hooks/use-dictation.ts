@@ -6,7 +6,7 @@ import { useAudioEngine } from "@/hooks/use-audio-engine"
 import { preloadWorker, transcribeInWorker } from "@/lib/transcription-worker-client"
 import { injectTextIntoActiveApp, preloadTauriInject } from "@/lib/inject-text"
 import { setTrayRecording } from "@/lib/tray"
-import { revealWindow } from "@/lib/tauri"
+import { logEvent, revealWindow } from "@/lib/tauri"
 import { applyDictionary, collapseRepetition } from "@/lib/text-edit"
 
 export type DictationPhase = "idle" | "starting" | "recording" | "processing"
@@ -59,17 +59,22 @@ export function useDictation(options: DictationOptions) {
     setPhase("processing")
     try {
       const samples = await stopRecording()
-      if (!samples || samples.length === 0) return
+      if (!samples || samples.length === 0) {
+        logEvent("stop: no audio captured")
+        return
+      }
       const { sttModel, dictionaryWords, onResult } = optionsRef.current
       if (!sttModel) return
       let rawText: string
       try {
         rawText = collapseRepetition(await transcribeInWorker(sttModel, samples))
       } catch (err) {
+        logEvent(`transcription failed: ${String(err)}`)
         setError(err instanceof Error ? err.message : "Transcription failed")
         return
       }
       if (!rawText) {
+        logEvent("transcription: no speech detected")
         setNotice("No speech detected.")
         return
       }
@@ -93,6 +98,7 @@ export function useDictation(options: DictationOptions) {
     setNotice(null)
     const ok = await startRecording()
     if (!ok) {
+      logEvent("start: microphone failed to start")
       setPhase("idle")
       return
     }
@@ -176,7 +182,10 @@ export function useDictation(options: DictationOptions) {
       else unlisteners.push(unlisten)
     }
     Promise.all([
-      subscribe("start_dictation", () => void start()),
+      subscribe("start_dictation", () => {
+        logEvent(`start_dictation received (phase=${phaseRef.current})`)
+        void start()
+      }),
       subscribe("stop_dictation", () => void stop()),
       subscribe("toggle_dictation", () => void toggle()),
     ]).catch(() => {
