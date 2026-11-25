@@ -1,6 +1,6 @@
 # VoxScribe
 
-Local voice dictation for macOS: hold a hotkey, speak English, and the cleaned-up text is pasted into whatever app you are using.
+Local voice dictation for macOS: hold **Control+D**, speak English, release, and the text is pasted into whatever app you are using. Speech recognition runs on your Mac.
 
 ## Preview
 
@@ -24,15 +24,18 @@ Sources:
 
 - **English only for now.** Other languages are planned; the language setting lives in `lib/types.ts` (`SourceLanguage`) and the `source_language` history column.
 - Hold **Control+D** anywhere (any app, any VoxScribe page) to record; release to transcribe and paste into the focused app.
+  **● Rec** shows in the menu bar while recording.
 - On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Model page.
 - Dictionary (similar to Wispr Flow's):
   - Words are passed to Whisper as a prompt (`<|startofprev|>`) so it leans toward your spellings.
   - After transcription, a plain entry is enforced: exact matches get its capitalization, sound-alikes are
     replaced (a Metaphone-style sound key + spelling distance, e.g. "Jason" -> `json`), and acronyms also match
     spelled-out letters ("X P I A" -> `XPIA`).
-  - `from -> to` entries replace text.
+  - `from -> to` entries replace text (also useful to keep a real name, e.g. `jason -> Jason`).
+- Whisper noise tags such as `[Music]` or `[BLANK_AUDIO]` are dropped, and repeated words are collapsed.
 - History of past dictations grouped by day, with copy and delete.
-- Menu bar tray icon with a start/stop dictation item.
+- Home shows a banner when Accessibility is off (with **Open Settings**) or Control+D is taken by another app.
+- Menu bar tray icon with start/stop, show window, and quit.
 - Settings are saved locally; dictionary and history are stored in SQLite.
 
 ## Architecture
@@ -48,11 +51,16 @@ Mic (native capture in Rust via cpal, resampled to 16 kHz mono)
   `hooks/use-dictation.ts` is mounted once at the app root and owns recording, the hotkey and Tauri events.
 - **Speech-to-text** runs in `public/transcription-worker.js` using `@huggingface/transformers`.
   Model weights are downloaded from Hugging Face on first use and cached by the webview.
+  Audio is transcribed in windows of up to 30 s, cut at quiet points, with dictionary words as the Whisper prompt.
 - **Rust side** (`src-tauri/`, Tauri 2):
   - global shortcut Control+D (`tauri-plugin-global-shortcut`) emits `start_dictation` / `stop_dictation`;
-  - `inject_text` hides the window, pastes via clipboard + Cmd+V, then restores the previous clipboard;
+  - `start_recording` / `stop_recording` capture the microphone natively (`recorder.rs`), so recording works
+    while the VoxScribe window is hidden or behind other apps;
+  - `inject_text` checks Accessibility, hides the window, pastes via clipboard + Cmd+V, then restores the
+    previous clipboard;
   - SQLite (`rusqlite`) stores the dictionary and history in the app data directory (`voxscribe.db`);
-  - runs as a macOS accessory app (no Dock icon) so the target app keeps focus.
+  - runs as a macOS accessory app (no Dock icon) so the target app keeps focus; closing the window hides it;
+  - writes a diagnostic log to `~/Library/Logs/VoxScribe/voxscribe.log`.
 
 ## Project Structure
 
@@ -83,9 +91,10 @@ lib/
 public/
 └── transcription-worker.js     # Whisper Web Worker
 scripts/
-└── wait-dev-server.mjs         # starts Next dev server for tauri dev
+├── wait-dev-server.mjs         # starts Next dev server for tauri dev
+└── macos-sign.sh               # signs VoxScribe.app with a stable local certificate
 src-tauri/
-├── src/lib.rs                  # commands, global shortcut, inject_text
+├── src/lib.rs                  # commands, global shortcut, inject_text, Accessibility check, log
 ├── src/db.rs                   # SQLite
 ├── src/recorder.rs             # native microphone capture (cpal)
 ├── capabilities/default.json
@@ -100,8 +109,16 @@ Requirements: Node.js, pnpm, and Rust (for Tauri).
 ```bash
 pnpm install
 pnpm tauri:dev     # run the desktop app in development
-pnpm tauri:build   # build VoxScribe.app
+pnpm tauri:build   # build and sign VoxScribe.app
 pnpm typecheck     # TypeScript check
+```
+
+Install the built app (quit VoxScribe from the tray first; replacing a running app can break it):
+
+```bash
+rm -rf /Applications/VoxScribe.app
+cp -R src-tauri/target/release/bundle/macos/VoxScribe.app /Applications/
+open /Applications/VoxScribe.app
 ```
 
 `pnpm dev` runs only the web UI in a browser; pasting into other apps needs the desktop app.
@@ -120,3 +137,19 @@ pnpm typecheck     # TypeScript check
      Microphone and Accessibility permissions across rebuilds. It is not a Developer ID, so it's for local use only.
 3. VoxScribe has no Dock icon. Open its window from the menu bar tray icon. Closing the window only hides it;
    Ctrl+D keeps working. Quit from the tray menu.
+
+## Troubleshooting
+
+Check the log first; it records each step of a dictation:
+
+```bash
+tail -20 ~/Library/Logs/VoxScribe/voxscribe.log
+```
+
+| Log / symptom | Meaning and fix |
+| --- | --- |
+| No `hotkey: pressed` line when you press Control+D | Another app (or another VoxScribe copy) owns Control+D. Quit it and reopen VoxScribe. |
+| `start_recording -> Err(...)` | Microphone is blocked or missing. Enable VoxScribe under Privacy & Security → Microphone. |
+| `inject_text: blocked, accessibility not trusted` | Turn on VoxScribe under Privacy & Security → Accessibility. |
+| Accessibility looks on but paste is still blocked | The entry belongs to an older build. Run `tccutil reset Accessibility app.voxscribe`, reopen VoxScribe, and switch it on again. |
+| `inject_text: ... -> Ok(())` but nothing appears | The target app ignored Cmd+V (for example a secure password field). The text is still on Home to copy. |
