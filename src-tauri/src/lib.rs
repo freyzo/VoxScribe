@@ -1,4 +1,5 @@
 mod db;
+mod recorder;
 
 use std::thread;
 use std::time::Duration;
@@ -38,6 +39,19 @@ fn open_accessibility_settings() -> Result<(), String> {
     .spawn()
     .map_err(|e| e.to_string())?;
   Ok(())
+}
+
+#[tauri::command]
+async fn start_recording(app: tauri::AppHandle, recorder: tauri::State<'_, recorder::Recorder>) -> Result<(), String> {
+  recorder.start(app)
+}
+
+/// Returns 16 kHz mono f32 samples as raw little-endian bytes (an ArrayBuffer in JS).
+#[tauri::command]
+async fn stop_recording(recorder: tauri::State<'_, recorder::Recorder>) -> Result<tauri::ipc::Response, String> {
+  let samples = recorder.stop()?;
+  let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+  Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Set when Ctrl+D could not be registered (e.g. another app or VoxScribe copy already uses it).
@@ -171,6 +185,7 @@ pub fn run() {
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
       exit_app, inject_text, accessibility_trusted, open_accessibility_settings, hotkey_error,
+      start_recording, stop_recording,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
     ])
@@ -190,6 +205,7 @@ pub fn run() {
       let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
       let database = db::Db::open(app_data).map_err(|e| e.to_string())?;
       app.manage(database);
+      app.manage(recorder::Recorder::default());
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()

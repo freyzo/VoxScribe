@@ -29,7 +29,7 @@ interface DictationOptions {
  * works on every page and recording survives page navigation.
  */
 export function useDictation(options: DictationOptions) {
-  const { audioLevels, duration, error: audioError, startRecording, stopRecording, getAudioData } = useAudioEngine()
+  const { audioLevels, duration, error: audioError, startRecording, stopRecording } = useAudioEngine()
 
   const [phase, setPhaseState] = useState<DictationPhase>("idle")
   const [error, setError] = useState<string | null>(null)
@@ -57,9 +57,8 @@ export function useDictation(options: DictationOptions) {
     }
     if (phaseRef.current !== "recording") return
     setPhase("processing")
-    stopRecording()
-    const samples = getAudioData()
     try {
+      const samples = await stopRecording()
       if (!samples || samples.length === 0) return
       const { sttModel, dictionaryWords, onResult } = optionsRef.current
       if (!sttModel) return
@@ -84,7 +83,7 @@ export function useDictation(options: DictationOptions) {
     } finally {
       setPhase("idle")
     }
-  }, [setPhase, stopRecording, getAudioData])
+  }, [setPhase, stopRecording])
 
   const start = useCallback(async () => {
     if (phaseRef.current !== "idle") return
