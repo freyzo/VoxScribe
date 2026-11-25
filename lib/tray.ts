@@ -28,7 +28,6 @@ async function createTray(): Promise<void> {
     const { TrayIcon } = await import("@tauri-apps/api/tray")
     const { Menu } = await import("@tauri-apps/api/menu")
     const { getCurrentWindow } = await import("@tauri-apps/api/window")
-    const { defaultWindowIcon } = await import("@tauri-apps/api/app")
     const { emit } = await import("@tauri-apps/api/event")
 
     const menu = await Menu.new({
@@ -46,20 +45,25 @@ async function createTray(): Promise<void> {
       ],
     })
 
+    // Same logo as the sidebar, as a template image so macOS tints it for light/dark menu bars.
+    const icon = new Uint8Array(await (await fetch("/tray-icon.png")).arrayBuffer())
+
     // Reuse the tray across webview reloads instead of adding a second icon.
     let tray = await TrayIcon.getById("voxscribe")
     if (tray) {
       await tray.setMenu(menu)
+      await tray.setIcon(icon)
     } else {
-      const icon = await defaultWindowIcon()
       tray = await TrayIcon.new({
         id: "voxscribe",
-        icon: icon ?? undefined,
+        icon,
+        iconAsTemplate: true,
         tooltip: "VoxScribe",
         menu,
         showMenuOnLeftClick: true,
       })
     }
+    await tray.setIconAsTemplate(true)
     const t = tray
     trayRef = { setTooltip: (text) => t.setTooltip(text), setTitle: (text) => t.setTitle(text) }
   } catch (e) {
