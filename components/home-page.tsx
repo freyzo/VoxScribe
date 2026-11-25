@@ -90,7 +90,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
         )}
 
         {/* Dictation status */}
-        <div className="flex items-center gap-8 rounded-xl border border-border bg-banner p-6">
+        <div className="flex items-center gap-8 rounded-xl border border-border bg-banner p-6 glass:border-white/70 glass:bg-white/55 glass:shadow-sm glass:backdrop-blur-xl">
           <div className="flex flex-1 flex-col gap-2">
             <h2 className="font-serif text-2xl font-medium text-banner-foreground">
               {phase === "idle"
@@ -136,7 +136,7 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
 
         {/* Latest text */}
         {lastText && phase === "idle" && (
-          <div className="mt-4 flex max-h-48 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4">
+          <div className="mt-4 flex max-h-48 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-card p-4 glass:border-white/70 glass:bg-white/55 glass:shadow-sm glass:backdrop-blur-xl">
             <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="font-serif text-base leading-relaxed text-foreground">{lastText}</p>

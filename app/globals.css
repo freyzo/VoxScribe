@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
+/* `glass:` styles apply only in the desktop app, where the window has macOS vibrancy behind it. */
+@custom-variant glass (&:is(.glass *));
 
 :root {
   --background: #FAF9F5;
@@ -100,7 +102,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html,
   body {
     @apply bg-background text-foreground;
+  }
+  /* Let the native frosted-glass window background show through. */
+  html.glass,
+  html.glass body {
+    background-color: transparent;
   }
 }
