@@ -167,17 +167,6 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
           </div>
         )}
 
-        {/* Empty state */}
-        {history.length === 0 && (
-          <div className="mt-16 flex flex-col items-center justify-center gap-3 text-center">
-            <div className="size-12 rounded-full bg-muted flex items-center justify-center">
-              <Clock className="size-5 text-muted-foreground" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Your dictation history will appear here
-            </p>
-          </div>
-        )}
       </div>
     </ScrollArea>
   )
