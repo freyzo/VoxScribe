@@ -16,6 +16,11 @@ let idleIcon: Uint8Array | null = null
 let recordingFrames: Uint8Array[] = []
 let animation: ReturnType<typeof setInterval> | null = null
 let initPromise: Promise<void> | null = null
+// Icon calls are async IPC; run them in order so a quick start/stop can't leave the wrong icon.
+let queue: Promise<unknown> = Promise.resolve()
+const enqueue = (op: () => Promise<unknown>) => {
+  queue = queue.then(op).catch(() => {})
+}
 
 async function loadPng(path: string): Promise<Uint8Array> {
   return new Uint8Array(await (await fetch(path)).arrayBuffer())
@@ -24,7 +29,7 @@ async function loadPng(path: string): Promise<Uint8Array> {
 export function setTrayRecording(recording: boolean): void {
   const t = tray
   if (!t || !idleIcon) return
-  t.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe").catch(() => {})
+  enqueue(() => t.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe"))
   if (animation) {
     clearInterval(animation)
     animation = null
@@ -32,18 +37,17 @@ export function setTrayRecording(recording: boolean): void {
   if (recording && recordingFrames.length) {
     let frame = 0
     // Colored frames, so turn off template tinting while they play.
-    t.setIconAsTemplate(false)
-      .then(() => t.setIcon(recordingFrames[0]))
-      .catch(() => {})
+    enqueue(() => t.setIconAsTemplate(false))
+    enqueue(() => t.setIcon(recordingFrames[0]))
     animation = setInterval(() => {
       frame = (frame + 1) % recordingFrames.length
-      t.setIcon(recordingFrames[frame]).catch(() => {})
+      const next = recordingFrames[frame]
+      enqueue(() => t.setIcon(next))
     }, FRAME_MS)
   } else {
     const icon = idleIcon
-    t.setIcon(icon)
-      .then(() => t.setIconAsTemplate(true))
-      .catch(() => {})
+    enqueue(() => t.setIcon(icon))
+    enqueue(() => t.setIconAsTemplate(true))
   }
 }
 

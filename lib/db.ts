@@ -26,7 +26,7 @@ export function parseDbTimestamp(value: string): Date {
 export interface DbDictionaryWord {
   id: number
   word: string
-  type: string // "manual" | "learned"
+  type: string
   createdAt: string
 }
 
@@ -35,7 +35,6 @@ export interface DbHistoryEntry {
   id: number
   rawText: string
   editedText: string
-  editMode: string
   timestamp: string
   sourceLanguage: string
 }

@@ -9,7 +9,6 @@ import { Plus, Search, X } from "lucide-react"
 export interface DictionaryWord {
   id: string
   word: string
-  type: "manual" | "learned"
   createdAt: Date
 }
 
@@ -24,6 +23,7 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
   const [searchQuery, setSearchQuery] = useState("")
   const [newWord, setNewWord] = useState("")
   const [showAddInput, setShowAddInput] = useState(false)
+  const [duplicate, setDuplicate] = useState(false)
 
   const filteredWords = words.filter(
     (w) => !searchQuery || w.word.toLowerCase().includes(searchQuery.toLowerCase())
@@ -31,11 +31,14 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
 
   const handleAddWord = () => {
     const trimmed = newWord.trim()
-    if (trimmed && !words.some((w) => w.word.toLowerCase() === trimmed.toLowerCase())) {
-      onAddWord(trimmed)
-      setNewWord("")
-      setShowAddInput(false)
+    if (!trimmed) return
+    if (words.some((w) => w.word.toLowerCase() === trimmed.toLowerCase())) {
+      setDuplicate(true)
+      return
     }
+    onAddWord(trimmed)
+    setNewWord("")
+    setShowAddInput(false)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -105,7 +108,10 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
             <Input
               placeholder='Word or phrase, or "from -> to"'
               value={newWord}
-              onChange={(e) => setNewWord(e.target.value)}
+              onChange={(e) => {
+                setNewWord(e.target.value)
+                setDuplicate(false)
+              }}
               onKeyDown={handleKeyDown}
               className="flex-1 border-border bg-background"
               autoFocus
@@ -124,6 +130,9 @@ export function DictionaryPage({ words, onAddWord, onDeleteWord }: DictionaryPag
               Cancel
             </Button>
           </div>
+        )}
+        {showAddInput && duplicate && (
+          <p className="mt-2 text-xs text-muted-foreground">Already in your dictionary.</p>
         )}
 
         {/* Word list */}

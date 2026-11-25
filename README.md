@@ -56,8 +56,8 @@ Mic (native capture in Rust via cpal, resampled to 16 kHz mono)
   - global shortcut Control+D (`tauri-plugin-global-shortcut`) emits `start_dictation` / `stop_dictation`;
   - `start_recording` / `stop_recording` capture the microphone natively (`recorder.rs`), so recording works
     while the VoxScribe window is hidden or behind other apps;
-  - `inject_text` checks Accessibility, hides the window, pastes via clipboard + Cmd+V, then restores the
-    previous clipboard;
+  - `inject_text` checks Accessibility, pastes via clipboard + Cmd+V (hiding VoxScribe first only if it has
+    focus), then restores the previous clipboard;
   - SQLite (`rusqlite`) stores the dictionary and history in the app data directory (`voxscribe.db`);
   - runs as a macOS accessory app (no Dock icon) so the target app keeps focus; closing the window hides it;
   - writes a diagnostic log to `~/Library/Logs/VoxScribe/voxscribe.log`.
