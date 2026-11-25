@@ -13,6 +13,7 @@ import { useDictation, type DictationResult } from "@/hooks/use-dictation"
 import { isTauri, logEvent } from "@/lib/tauri"
 
 const LOCAL_ID_PREFIX = "local-"
+const HISTORY_LIMIT = 200
 
 function historyFromDb(r: DbHistoryEntry): HistoryEntry {
   return {
@@ -64,7 +65,7 @@ export default function VoxScribeApp() {
       })
       .catch(() => {}) // not in Tauri — keep empty
 
-    dbHistoryList(200)
+    dbHistoryList(HISTORY_LIMIT)
       .then((rows) => setHistory(rows.map(historyFromDb)))
       .catch(() => {})
   }, [])
@@ -107,7 +108,7 @@ export default function VoxScribeApp() {
         sourceLanguage: SOURCE_LANGUAGE,
       }
     }
-    setHistory((prev) => [entry, ...prev])
+    setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))
   }, [])
 
   const handleDeleteHistory = useCallback((id: string) => {

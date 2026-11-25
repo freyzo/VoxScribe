@@ -39,10 +39,14 @@ export function setTrayRecording(recording: boolean): void {
     // Colored frames, so turn off template tinting while they play.
     enqueue(() => t.setIconAsTemplate(false))
     enqueue(() => t.setIcon(recordingFrames[0]))
+    let pending = false
     animation = setInterval(() => {
+      // If macOS is slow to apply icons, skip frames instead of queueing them up.
+      if (pending) return
+      pending = true
       frame = (frame + 1) % recordingFrames.length
       const next = recordingFrames[frame]
-      enqueue(() => t.setIcon(next))
+      enqueue(() => t.setIcon(next).finally(() => (pending = false)))
     }, FRAME_MS)
   } else {
     const icon = idleIcon

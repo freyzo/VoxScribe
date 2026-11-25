@@ -9,6 +9,8 @@ import { setTrayRecording } from "@/lib/tray"
 import { logEvent, revealWindow } from "@/lib/tauri"
 import { applyDictionary, collapseRepetition, vocabularyFromDictionary } from "@/lib/text-edit"
 
+const MAX_RECORDING_MS = 5 * 60 * 1000
+
 export type DictationPhase = "idle" | "starting" | "recording" | "processing"
 export type ModelStatus = "loading" | "ready" | "error"
 
@@ -128,6 +130,16 @@ export function useDictation(options: DictationOptions) {
   useEffect(() => {
     setTrayRecording(phase === "recording")
   }, [phase])
+
+  // Safety net: if the key release is missed, don't keep the mic on forever.
+  useEffect(() => {
+    if (phase !== "recording") return
+    const t = setTimeout(() => {
+      logEvent("recording hit the 5 minute limit; stopping")
+      void stop()
+    }, MAX_RECORDING_MS)
+    return () => clearTimeout(t)
+  }, [phase, stop])
 
   // Preload the speech model so the first dictation is fast.
   useEffect(() => {

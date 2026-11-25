@@ -22,11 +22,20 @@ const STT_MODEL_IDS = {
 const TRANSFORMERS_CDN = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 
 // In-flight or finished load, shared by preload and transcribe so the model is only loaded once.
-let asr = null; // { modelId, promise }
+let asr = null; // { modelId, promise, users, retired }
+
+/** Free a model's memory once nothing is using it (models are ~40-250 MB). */
+function releaseWhenIdle(entry) {
+  entry.retired = true;
+  if (entry.users > 0) return;
+  entry.promise.then((pipe) => pipe.dispose?.()).catch(() => {});
+}
 
 function loadAsr(modelId) {
   const key = STT_MODEL_IDS[modelId] ? modelId : "whisper-tiny";
-  if (asr && asr.modelId === key) return asr.promise;
+  if (asr && asr.modelId === key) return asr;
+  // Switching models: free the old one instead of keeping both in memory.
+  if (asr) releaseWhenIdle(asr);
   const promise = (async () => {
     let mod;
     try {
@@ -40,12 +49,13 @@ function loadAsr(modelId) {
       throw new Error("Failed to load speech model (check network): " + (err?.message || String(err)));
     }
   })();
-  asr = { modelId: key, promise };
+  const entry = { modelId: key, promise, users: 0, retired: false };
+  asr = entry;
   // Allow a retry after a failed load.
   promise.catch(() => {
-    if (asr && asr.promise === promise) asr = null;
+    if (asr === entry) asr = null;
   });
-  return promise;
+  return entry;
 }
 
 function cleanTranscript(text) {
@@ -105,12 +115,18 @@ async function transcribe(pipe, audio, vocabulary) {
       : [];
     const decoderInputIds = [...promptTokens, ...initTokens];
     const { input_features } = await processor(chunk);
-    const output = await model.generate({
-      inputs: input_features,
-      decoder_input_ids: decoderInputIds,
-      max_new_tokens: Math.max(32, 440 - decoderInputIds.length),
-    });
-    const ids = output.tolist()[0].map(Number).slice(decoderInputIds.length);
+    let ids;
+    try {
+      const output = await model.generate({
+        inputs: input_features,
+        decoder_input_ids: decoderInputIds,
+        max_new_tokens: Math.max(32, 440 - decoderInputIds.length),
+      });
+      ids = output.tolist()[0].map(Number).slice(decoderInputIds.length);
+      output.dispose?.();
+    } finally {
+      input_features.dispose?.();
+    }
     const text = cleanTranscript(tokenizer.decode(ids, { skip_special_tokens: true }));
     if (text) parts.push(text);
   }
@@ -121,14 +137,20 @@ self.onmessage = async (e) => {
   const { id, type, modelId, audio, vocabulary } = e.data || {};
   try {
     if (type === "preload") {
-      await loadAsr(modelId);
+      await loadAsr(modelId).promise;
       self.postMessage({ id, type: "ready" });
       return;
     }
     if (type === "transcribe") {
-      const pipe = await loadAsr(modelId);
-      const text = await transcribe(pipe, audio, vocabulary);
-      self.postMessage({ id, type: "result", text });
+      const entry = loadAsr(modelId);
+      entry.users++;
+      try {
+        const text = await transcribe(await entry.promise, audio, vocabulary);
+        self.postMessage({ id, type: "result", text });
+      } finally {
+        entry.users--;
+        if (entry.retired) releaseWhenIdle(entry);
+      }
       return;
     }
     self.postMessage({ id, type: "error", message: "Unknown message type: " + type });

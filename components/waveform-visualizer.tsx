@@ -52,7 +52,9 @@ export function WaveformVisualizer({
 
     drawBars(ctx, smoothLevels, width, height, isRecording)
 
-    animationRef.current = requestAnimationFrame(draw)
+    // Keep animating only while recording or while bars are still settling.
+    const settling = smoothLevels.some((l) => l > 0.001)
+    animationRef.current = isRecording || settling ? requestAnimationFrame(draw) : null
   }, [levels, isRecording])
 
   useEffect(() => {
