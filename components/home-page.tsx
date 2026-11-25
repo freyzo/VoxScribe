@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { isAccessibilityTrusted, openAccessibilitySettings } from "@/lib/tauri"
+import { getHotkeyError, isAccessibilityTrusted, openAccessibilitySettings } from "@/lib/tauri"
 import { WaveformVisualizer } from "@/components/waveform-visualizer"
 import type { HistoryEntry } from "@/lib/types"
 import type { Dictation } from "@/hooks/use-dictation"
@@ -31,6 +31,10 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
   const { phase, audioLevels, duration, error, notice, lastText, modelStatus, modelError } = dictation
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [canPaste, setCanPaste] = useState(true)
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null)
+  useEffect(() => {
+    getHotkeyError().then(setHotkeyError)
+  }, [])
 
   // Re-check until permission is granted (macOS doesn't notify us when it changes).
   useEffect(() => {
@@ -65,6 +69,12 @@ export function HomePage({ dictation, history, sttModel, onDeleteHistory }: Home
   return (
     <ScrollArea className="h-full min-h-0 flex-1">
       <div className="mx-auto min-h-full max-w-[860px] px-8 py-8">
+        {hotkeyError && (
+          <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+            <p className="text-sm text-foreground">{hotkeyError}</p>
+          </div>
+        )}
+
         {!canPaste && (
           <div className="mb-4 flex items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
             <p className="text-sm text-foreground">
