@@ -1,26 +1,35 @@
 mod db;
+mod recorder;
 
-use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 use tauri::Emitter;
 use tauri::Manager;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
+/// Append a line to ~/Library/Logs/VoxScribe/voxscribe.log so failures can be diagnosed after the fact.
+fn log_line(msg: &str) {
+  use std::io::Write;
+  let Some(home) = std::env::var_os("HOME") else { return };
+  let dir = std::path::Path::new(&home).join("Library/Logs/VoxScribe");
+  let _ = std::fs::create_dir_all(&dir);
+  let path = dir.join("voxscribe.log");
+  // Keep the log small: start over (keeping one old copy) once it passes 1 MB.
+  if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
+    let _ = std::fs::rename(&path, dir.join("voxscribe.old.log"));
+  }
+  if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    let secs = std::time::SystemTime::now()
+      .duration_since(std::time::UNIX_EPOCH)
+      .map(|d| d.as_secs_f64())
+      .unwrap_or(0.0);
+    let _ = writeln!(f, "{secs:.3} {msg}");
+  }
+}
+
 #[tauri::command]
-fn get_tray_icon_path(app: tauri::AppHandle) -> Result<String, String> {
-  let path = app
-    .path()
-    .resource_dir()
-    .map(|d: PathBuf| d.join("icons").join("32x32.png"))
-    .ok()
-    .filter(|p: &PathBuf| p.exists())
-    .or_else(|| {
-      let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons").join("32x32.png");
-      dev_path.exists().then_some(dev_path)
-    })
-    .ok_or_else(|| "Tray icon not found".to_string())?;
-  Ok(path.to_string_lossy().to_string())
+fn log_event(message: String) {
+  log_line(&format!("ui: {message}"));
 }
 
 #[tauri::command]
@@ -28,55 +37,190 @@ fn exit_app() {
   std::process::exit(0);
 }
 
-/// Paste the given text into the currently focused app (Notes, Terminal, etc.)
-/// by copying to clipboard and simulating Cmd+V (Mac) or Ctrl+V (Win/Linux).
-/// Hides our window before pasting so the target app (e.g. Notes) gets the paste, then shows again.
+#[cfg(target_os = "macos")]
+mod ax {
+  use std::ffi::c_void;
+  type CFTypeRef = *const c_void;
+
+  #[link(name = "ApplicationServices", kind = "framework")]
+  extern "C" {
+    pub fn AXIsProcessTrusted() -> bool;
+    fn AXIsProcessTrustedWithOptions(options: CFTypeRef) -> bool;
+    static kAXTrustedCheckOptionPrompt: CFTypeRef;
+  }
+
+  #[link(name = "CoreFoundation", kind = "framework")]
+  extern "C" {
+    static kCFBooleanTrue: CFTypeRef;
+    static kCFTypeDictionaryKeyCallBacks: c_void;
+    static kCFTypeDictionaryValueCallBacks: c_void;
+    fn CFDictionaryCreate(
+      allocator: CFTypeRef,
+      keys: *const CFTypeRef,
+      values: *const CFTypeRef,
+      count: isize,
+      key_callbacks: *const c_void,
+      value_callbacks: *const c_void,
+    ) -> CFTypeRef;
+    fn CFRelease(cf: CFTypeRef);
+  }
+
+  /// Shows macOS's "allow accessibility" prompt, which also adds VoxScribe to the Accessibility list.
+  pub fn prompt() -> bool {
+    unsafe {
+      let keys = [kAXTrustedCheckOptionPrompt];
+      let values = [kCFBooleanTrue];
+      let options = CFDictionaryCreate(
+        std::ptr::null(),
+        keys.as_ptr(),
+        values.as_ptr(),
+        1,
+        &kCFTypeDictionaryKeyCallBacks,
+        &kCFTypeDictionaryValueCallBacks,
+      );
+      let trusted = AXIsProcessTrustedWithOptions(options);
+      CFRelease(options);
+      trusted
+    }
+  }
+}
+
+/// Whether macOS allows VoxScribe to send keystrokes (needed to paste into other apps).
 #[tauri::command]
-fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
-  use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+fn accessibility_trusted() -> bool {
+  #[cfg(target_os = "macos")]
+  {
+    unsafe { ax::AXIsProcessTrusted() }
+  }
+  #[cfg(not(target_os = "macos"))]
+  {
+    true
+  }
+}
+
+#[tauri::command]
+fn open_accessibility_settings() -> Result<(), String> {
+  #[cfg(target_os = "macos")]
+  if ax::prompt() {
+    return Ok(());
+  }
+  #[cfg(target_os = "macos")]
+  std::process::Command::new("open")
+    .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    .spawn()
+    .map_err(|e| e.to_string())?;
+  Ok(())
+}
+
+#[tauri::command]
+async fn start_recording(app: tauri::AppHandle, recorder: tauri::State<'_, recorder::Recorder>) -> Result<(), String> {
+  let result = recorder.start(app);
+  log_line(&format!("start_recording -> {result:?}"));
+  result
+}
+
+/// Returns 16 kHz mono f32 samples as raw little-endian bytes (an ArrayBuffer in JS).
+#[tauri::command]
+async fn stop_recording(recorder: tauri::State<'_, recorder::Recorder>) -> Result<tauri::ipc::Response, String> {
+  let samples = recorder.stop()?;
+  log_line(&format!("stop_recording: {} samples ({:.1}s)", samples.len(), samples.len() as f32 / 16000.0));
+  let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+  Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Set when Ctrl+D could not be registered (e.g. another app or VoxScribe copy already uses it).
+struct HotkeyError(std::sync::Mutex<Option<String>>);
+
+#[tauri::command]
+fn hotkey_error(state: tauri::State<HotkeyError>) -> Option<String> {
+  state.0.lock().ok().and_then(|e| e.clone())
+}
+
+const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste yet: turn on Accessibility for VoxScribe \
+(click Open Settings on Home).";
+
+/// Paste the given text into the currently focused app (Notes, Terminal, etc.)
+/// by copying it to the clipboard and simulating Cmd+V.
+/// If VoxScribe itself is focused, its window is hidden first so the previous app receives the paste.
+/// Async so the webview and main thread are not blocked while we wait for focus.
+#[tauri::command]
+async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
   if text.is_empty() {
     return Ok(());
   }
+  if !accessibility_trusted() {
+    log_line("inject_text: blocked, accessibility not trusted");
+    return Err(ACCESSIBILITY_ERROR.to_string());
+  }
+  let len = text.chars().count();
+  let result = tauri::async_runtime::spawn_blocking(move || inject_text_blocking(app, text))
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r);
+  log_line(&format!("inject_text: {len} chars -> {result:?}"));
+  result
+}
+
+fn inject_text_blocking(app: tauri::AppHandle, text: String) -> Result<(), String> {
   let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
   let saved = clipboard.get_text().ok();
   clipboard.set_text(text.clone()).map_err(|e| e.to_string())?;
-  thread::sleep(Duration::from_millis(5));
 
-  // Hide our window so the app that had focus (e.g. Notes) gets it back and receives the paste.
-  let main = app
-    .get_webview_window("main")
-    .or_else(|| app.webview_windows().into_keys().next().and_then(|k| app.get_webview_window(&k)));
-  let was_visible = main.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
-  if let Some(ref win) = main {
-    let _ = win.hide();
-    thread::sleep(Duration::from_millis(15));
+  // Only step aside when we have focus; re-showing a background window would steal focus after the paste.
+  let main = app.get_webview_window("main");
+  let was_focused = main.as_ref().and_then(|w| w.is_focused().ok()).unwrap_or(false);
+  if was_focused {
+    if let Some(win) = &main {
+      let _ = win.hide();
+    }
+    // Give macOS time to hand focus back to the previous app.
+    thread::sleep(Duration::from_millis(100));
   }
 
+  // Synthesize the keystrokes on the main thread (macOS keyboard-layout APIs require it).
+  let (tx, rx) = std::sync::mpsc::channel();
+  app
+    .run_on_main_thread(move || {
+      let _ = tx.send(send_paste_shortcut());
+    })
+    .map_err(|e| e.to_string())?;
+  let paste_result = rx.recv().map_err(|e| e.to_string())?;
+
+  // Restore the previous clipboard (and our window) only after the target app has read the paste.
+  thread::spawn(move || {
+    thread::sleep(Duration::from_millis(400));
+    if let Some(previous) = saved {
+      if let Ok(mut cb) = arboard::Clipboard::new() {
+        // Don't clobber something the user copied in the meantime.
+        if cb.get_text().ok().as_deref() == Some(text.as_str()) {
+          let _ = cb.set_text(previous);
+        }
+      }
+    }
+    if was_focused {
+      if let Some(win) = main {
+        let _ = win.show();
+      }
+    }
+  });
+  paste_result
+}
+
+fn send_paste_shortcut() -> Result<(), String> {
+  use enigo::{Direction, Enigo, Key, Keyboard, Settings};
   let mut enigo = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
   #[cfg(target_os = "macos")]
   let modifier = Key::Meta;
   #[cfg(not(target_os = "macos"))]
   let modifier = Key::Control;
 
-  // Tight delays — just enough for macOS to register keystrokes (enigo#201)
+  // Small delays so macOS registers the modifier (enigo#201). Always release the modifier.
   enigo.key(modifier, Direction::Press).map_err(|e| e.to_string())?;
   thread::sleep(Duration::from_millis(10));
-  enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string())?;
+  let click = enigo.key(Key::Unicode('v'), Direction::Click).map_err(|e| e.to_string());
   thread::sleep(Duration::from_millis(5));
-  enigo.key(modifier, Direction::Release).map_err(|e| e.to_string())?;
-  thread::sleep(Duration::from_millis(10));
-  if let Some(restore) = saved {
-    let _ = clipboard.set_text(restore);
-  }
-
-  // Re-show after a short delay so the paste lands in the target app
-  if was_visible {
-    if let Some(ref win) = main {
-      thread::sleep(Duration::from_millis(50));
-      let _ = win.show();
-    }
-  }
-  Ok(())
+  let release = enigo.key(modifier, Direction::Release).map_err(|e| e.to_string());
+  click.and(release)
 }
 
 // --- Dictionary commands ---
@@ -122,10 +266,18 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .invoke_handler(tauri::generate_handler![
-      get_tray_icon_path, exit_app, inject_text,
+      exit_app, inject_text, accessibility_trusted, open_accessibility_settings, hotkey_error, log_event,
+      start_recording, stop_recording,
       dict_list, dict_add, dict_delete,
       history_list, history_add, history_delete,
     ])
+    // Closing the window only hides it, so the hotkey and tray keep working.
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        api.prevent_close();
+        let _ = window.hide();
+      }
+    })
     .setup(|app| {
       // macOS: run as "accessory" so we don't steal focus when the user presses the global hotkey
       #[cfg(target_os = "macos")]
@@ -135,6 +287,13 @@ pub fn run() {
       let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
       let database = db::Db::open(app_data).map_err(|e| e.to_string())?;
       app.manage(database);
+      app.manage(recorder::Recorder::default());
+
+      // Like other dictation apps, ask for Accessibility up front; macOS adds VoxScribe to the list.
+      #[cfg(target_os = "macos")]
+      if !accessibility_trusted() {
+        ax::prompt();
+      }
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
@@ -142,21 +301,31 @@ pub fn run() {
             .build(),
         )?;
       }
-      // --- Menu bar tray icon (created from JS in lib/tray.ts) ---
-      // Rust setup only handles global shortcut; tray is initialized from frontend
-      // to avoid Tauri version API mismatches.
-
+      // The menu bar tray icon is created from the frontend (lib/tray.ts).
       let handle = app.handle().clone();
-      app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
+      let registered = app.global_shortcut().on_shortcut("Control+D", move |_app, _shortcut, event| {
         match event.state {
           tauri_plugin_global_shortcut::ShortcutState::Pressed => {
+            log_line("hotkey: pressed");
             let _ = handle.emit("start_dictation", ());
           }
           tauri_plugin_global_shortcut::ShortcutState::Released => {
+            log_line("hotkey: released");
             let _ = handle.emit("stop_dictation", ());
           }
         }
-      })?;
+      });
+      // Keep running without the hotkey instead of crashing; Home shows the reason.
+      let error = registered.err().map(|e| {
+        format!("Ctrl+D is already in use by another app (or another copy of VoxScribe is running). Quit it and reopen VoxScribe. ({e})")
+      });
+      log_line(&format!(
+        "startup: version {} accessibility_trusted={} hotkey={}",
+        app.package_info().version,
+        accessibility_trusted(),
+        error.as_deref().unwrap_or("registered Control+D")
+      ));
+      app.manage(HotkeyError(std::sync::Mutex::new(error)));
       Ok(())
     })
     .run(tauri::generate_context!())

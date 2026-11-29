@@ -7,14 +7,12 @@ interface WaveformVisualizerProps {
   levels: number[]
   isRecording: boolean
   className?: string
-  variant?: "bars" | "wave"
 }
 
 export function WaveformVisualizer({
   levels,
   isRecording,
   className,
-  variant = "bars",
 }: WaveformVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number | null>(null)
@@ -29,9 +27,14 @@ export function WaveformVisualizer({
 
     const dpr = window.devicePixelRatio || 1
     const rect = canvas.getBoundingClientRect()
-    canvas.width = rect.width * dpr
-    canvas.height = rect.height * dpr
-    ctx.scale(dpr, dpr)
+    // Reallocating the canvas every frame is expensive; only do it when the size changes.
+    const w = Math.round(rect.width * dpr)
+    const h = Math.round(rect.height * dpr)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     const width = rect.width
     const height = rect.height
@@ -47,14 +50,12 @@ export function WaveformVisualizer({
 
     const smoothLevels = smoothLevelsRef.current
 
-    if (variant === "bars") {
-      drawBars(ctx, smoothLevels, width, height, isRecording)
-    } else {
-      drawWave(ctx, smoothLevels, width, height, isRecording)
-    }
+    drawBars(ctx, smoothLevels, width, height, isRecording)
 
-    animationRef.current = requestAnimationFrame(draw)
-  }, [levels, isRecording, variant])
+    // Keep animating only while recording or while bars are still settling.
+    const settling = smoothLevels.some((l) => l > 0.001)
+    animationRef.current = isRecording || settling ? requestAnimationFrame(draw) : null
+  }, [levels, isRecording])
 
   useEffect(() => {
     animationRef.current = requestAnimationFrame(draw)
@@ -95,12 +96,12 @@ function drawBars(
     const x = i * (barWidth + gap)
     const y = centerY - barHeight / 2
 
-    // Color based on level intensity - warm dark theme colors
+    // Accent color (#C96442); louder bars are more opaque
     const intensity = Math.min(1, level * 2)
-    const r = Math.round(60 + intensity * 20)
-    const g = Math.round(50 + intensity * 15)
-    const b = Math.round(40 + intensity * 10)
-    const alpha = isRecording ? 0.3 + intensity * 0.7 : 0.1
+    const r = 201
+    const g = 100
+    const b = 66
+    const alpha = isRecording ? 0.35 + intensity * 0.65 : 0.15
 
     ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`
     ctx.beginPath()
@@ -116,67 +117,4 @@ function drawBars(
       ctx.shadowBlur = 0
     }
   }
-}
-
-function drawWave(
-  ctx: CanvasRenderingContext2D,
-  levels: number[],
-  width: number,
-  height: number,
-  isRecording: boolean
-) {
-  const centerY = height / 2
-  const points = Math.min(levels.length, 48)
-
-  ctx.beginPath()
-  ctx.moveTo(0, centerY)
-
-  for (let i = 0; i < points; i++) {
-    const x = (i / (points - 1)) * width
-    const level = isRecording ? levels[i] || 0 : 0
-    const y = centerY - level * height * 0.35
-
-    if (i === 0) {
-      ctx.moveTo(x, y)
-    } else {
-      const prevX = ((i - 1) / (points - 1)) * width
-      const prevLevel = isRecording ? levels[i - 1] || 0 : 0
-      const prevY = centerY - prevLevel * height * 0.35
-      const cpX = (prevX + x) / 2
-      ctx.bezierCurveTo(cpX, prevY, cpX, y, x, y)
-    }
-  }
-
-  const gradient = ctx.createLinearGradient(0, 0, width, 0)
-  gradient.addColorStop(0, isRecording ? "rgba(60, 50, 40, 0.7)" : "rgba(60, 50, 40, 0.15)")
-  gradient.addColorStop(0.5, isRecording ? "rgba(80, 65, 50, 0.8)" : "rgba(80, 65, 50, 0.2)")
-  gradient.addColorStop(1, isRecording ? "rgba(60, 50, 40, 0.7)" : "rgba(60, 50, 40, 0.15)")
-
-  ctx.strokeStyle = gradient
-  ctx.lineWidth = 2
-  ctx.stroke()
-
-  // Mirror the wave
-  ctx.beginPath()
-  ctx.moveTo(0, centerY)
-
-  for (let i = 0; i < points; i++) {
-    const x = (i / (points - 1)) * width
-    const level = isRecording ? levels[i] || 0 : 0
-    const y = centerY + level * height * 0.35
-
-    if (i === 0) {
-      ctx.moveTo(x, y)
-    } else {
-      const prevX = ((i - 1) / (points - 1)) * width
-      const prevLevel = isRecording ? levels[i - 1] || 0 : 0
-      const prevY = centerY + prevLevel * height * 0.35
-      const cpX = (prevX + x) / 2
-      ctx.bezierCurveTo(cpX, prevY, cpX, y, x, y)
-    }
-  }
-
-  ctx.strokeStyle = gradient
-  ctx.lineWidth = 2
-  ctx.stroke()
 }

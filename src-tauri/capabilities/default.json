@@ -8,6 +8,9 @@
   "permissions": [
     "core:default",
     "core:tray:default",
-    "global-shortcut:default"
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "global-shortcut:default",
+    "core:window:allow-start-dragging"
   ]
 }

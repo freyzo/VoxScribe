@@ -1,15 +1,11 @@
 "use client"
 
+import { isTauri } from "@/lib/tauri"
+
 /**
  * TypeScript bridge to the SQLite database via Tauri commands.
- * Falls back to in-memory storage when not running in Tauri.
+ * Outside Tauri, list calls return empty results and writes reject.
  */
-
-function isTauri(): boolean {
-  if (typeof window === "undefined") return false
-  const w = window as unknown as { __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown }
-  return !!(w.__TAURI__ ?? w.__TAURI_INTERNALS__)
-}
 
 let invokePromise: Promise<typeof import("@tauri-apps/api/core")> | null = null
 async function getInvoke() {
@@ -17,11 +13,20 @@ async function getInvoke() {
   return (await invokePromise).invoke
 }
 
+/**
+ * Parse a timestamp from SQLite. New rows are ISO 8601 UTC ("...Z"); older rows used
+ * datetime('now') ("YYYY-MM-DD HH:MM:SS", UTC without a zone marker), so treat those as UTC too.
+ */
+export function parseDbTimestamp(value: string): Date {
+  const hasZone = /(?:[zZ]|[+-]\d\d:?\d\d)$/.test(value)
+  return new Date(hasZone ? value : value.replace(" ", "T") + "Z")
+}
+
 // --- Dictionary types ---
 export interface DbDictionaryWord {
   id: number
   word: string
-  type: string // "manual" | "learned"
+  type: string
   createdAt: string
 }
 
@@ -30,7 +35,6 @@ export interface DbHistoryEntry {
   id: number
   rawText: string
   editedText: string
-  editMode: string
   timestamp: string
   sourceLanguage: string
 }
@@ -62,11 +66,11 @@ export async function dbHistoryList(limit: number = 200): Promise<DbHistoryEntry
 export async function dbHistoryAdd(
   rawText: string,
   editedText: string,
-  editMode: string,
   sourceLanguage: string = "en"
 ): Promise<DbHistoryEntry> {
   const invoke = await getInvoke()
-  return invoke("history_add", { rawText, editedText, editMode, sourceLanguage })
+  // The edit_mode column is kept for existing rows; editing modes were removed.
+  return invoke("history_add", { rawText, editedText, editMode: "raw", sourceLanguage })
 }
 
 export async function dbHistoryDelete(id: number): Promise<void> {

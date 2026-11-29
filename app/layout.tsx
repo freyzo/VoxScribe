@@ -1,18 +1,17 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, Geist_Mono } from 'next/font/google'
+import { Source_Serif_4 } from 'next/font/google'
 import { TrayInit } from '@/components/tray-init'
 import './globals.css'
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif-face', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'VoxScribe - Local AI Voice Dictation',
-  description: 'Privacy-first AI voice dictation powered by local models. Real-time speech-to-text with intelligent editing.',
+  description: 'Private, on-device English voice dictation for macOS.',
 }
 
 export const viewport: Viewport = {
-  themeColor: '#352f2b',
+  themeColor: '#FAF9F5',
 }
 
 export default function RootLayout({
@@ -21,11 +20,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" style={{ backgroundColor: "#352f2b" }}>
-      <body
-        className={`${inter.variable} ${geistMono.variable} font-sans antialiased`}
-        style={{ backgroundColor: "var(--background, #352f2b)" }}
-      >
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* In the desktop app, enable the glass styles before first paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "if('__TAURI_INTERNALS__' in window)document.documentElement.classList.add('glass')",
+          }}
+        />
+      </head>
+      <body className={`${serif.variable} font-sans antialiased`}>
         <div
           id="app-loading"
           style={{
@@ -34,8 +38,8 @@ export default function RootLayout({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "#352f2b",
-            color: "oklch(0.90 0.01 70)",
+            background: "var(--background)",
+            color: "#3D3929",
             fontSize: "1rem",
           }}
         >
