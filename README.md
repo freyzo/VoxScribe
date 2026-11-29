@@ -48,5 +48,5 @@ Next.js + React UI in a Tauri 2 webview; Rust handles the hotkey, microphone, pa
 <p align="center">
   <a href="https://www.linkedin.com/in/freya-zou-068615252/" title="LinkedIn Freya Zou"><img src="https://raw.githubusercontent.com/freyzo/touch-lock/main/assets/social/linkedin.svg" alt="LinkedIn Freya Zou" width="44" height="44" /></a>&nbsp;&nbsp;
   <a href="https://youtu.be/_jr7BUeR5DE" title="YouTube"><img src="https://raw.githubusercontent.com/freyzo/touch-lock/main/assets/social/youtube.svg" alt="YouTube" width="44" height="44" /></a>&nbsp;&nbsp;
-  <a href="https://freyazou.com" title="freyazou.com"><img src="https://raw.githubusercontent.com/freyzo/touch-lock/main/assets/social/site.svg" alt="freyazou.com" width="44" height="44" /></a>
+  <a href="https://freyazou.com" title="freyazou.com"><img src="docs/social/site.svg" alt="freyazou.com" width="44" height="44" /></a>
 </p>
