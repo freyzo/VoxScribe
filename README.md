@@ -5,11 +5,6 @@
 <h1 align="center">Talkie</h1>
 
 <p align="center">
-  <em>Hold Ctrl+D, talk, and your words get typed</em><br />
-  <em>Private, on-device voice dictation for macOS</em>
-</p>
-
-<p align="center">
   <img src="docs/badges/tags.svg" alt="macOS · Tauri 2 · Speech-to-text" height="28" />
 </p>
 
