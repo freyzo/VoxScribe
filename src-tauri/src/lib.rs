@@ -7,16 +7,16 @@ use tauri::Emitter;
 use tauri::Manager;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
-/// Append a line to ~/Library/Logs/VoxScribe/voxscribe.log so failures can be diagnosed after the fact.
+/// Append a line to ~/Library/Logs/Talkie/talkie.log so failures can be diagnosed after the fact.
 fn log_line(msg: &str) {
   use std::io::Write;
   let Some(home) = std::env::var_os("HOME") else { return };
-  let dir = std::path::Path::new(&home).join("Library/Logs/VoxScribe");
+  let dir = std::path::Path::new(&home).join("Library/Logs/Talkie");
   let _ = std::fs::create_dir_all(&dir);
-  let path = dir.join("voxscribe.log");
+  let path = dir.join("talkie.log");
   // Keep the log small: start over (keeping one old copy) once it passes 1 MB.
   if std::fs::metadata(&path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
-    let _ = std::fs::rename(&path, dir.join("voxscribe.old.log"));
+    let _ = std::fs::rename(&path, dir.join("talkie.old.log"));
   }
   if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
     let secs = std::time::SystemTime::now()
@@ -65,7 +65,7 @@ mod ax {
     fn CFRelease(cf: CFTypeRef);
   }
 
-  /// Shows macOS's "allow accessibility" prompt, which also adds VoxScribe to the Accessibility list.
+  /// Shows macOS's "allow accessibility" prompt, which also adds Talkie to the Accessibility list.
   pub fn prompt() -> bool {
     unsafe {
       let keys = [kAXTrustedCheckOptionPrompt];
@@ -85,7 +85,7 @@ mod ax {
   }
 }
 
-/// Whether macOS allows VoxScribe to send keystrokes (needed to paste into other apps).
+/// Whether macOS allows Talkie to send keystrokes (needed to paste into other apps).
 #[tauri::command]
 fn accessibility_trusted() -> bool {
   #[cfg(target_os = "macos")]
@@ -128,7 +128,7 @@ async fn stop_recording(recorder: tauri::State<'_, recorder::Recorder>) -> Resul
   Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// Set when Ctrl+D could not be registered (e.g. another app or VoxScribe copy already uses it).
+/// Set when Ctrl+D could not be registered (e.g. another app or Talkie copy already uses it).
 struct HotkeyError(std::sync::Mutex<Option<String>>);
 
 #[tauri::command]
@@ -136,12 +136,12 @@ fn hotkey_error(state: tauri::State<HotkeyError>) -> Option<String> {
   state.0.lock().ok().and_then(|e| e.clone())
 }
 
-const ACCESSIBILITY_ERROR: &str = "VoxScribe can't paste yet: turn on Accessibility for VoxScribe \
+const ACCESSIBILITY_ERROR: &str = "Talkie can't paste yet: turn on Accessibility for Talkie \
 (click Open Settings on Home).";
 
 /// Paste the given text into the currently focused app (Notes, Terminal, etc.)
 /// by copying it to the clipboard and simulating Cmd+V.
-/// If VoxScribe itself is focused, its window is hidden first so the previous app receives the paste.
+/// If Talkie itself is focused, its window is hidden first so the previous app receives the paste.
 /// Async so the webview and main thread are not blocked while we wait for focus.
 #[tauri::command]
 async fn inject_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
@@ -289,7 +289,7 @@ pub fn run() {
       app.manage(database);
       app.manage(recorder::Recorder::default());
 
-      // Like other dictation apps, ask for Accessibility up front; macOS adds VoxScribe to the list.
+      // Like other dictation apps, ask for Accessibility up front; macOS adds Talkie to the list.
       #[cfg(target_os = "macos")]
       if !accessibility_trusted() {
         ax::prompt();
@@ -317,7 +317,7 @@ pub fn run() {
       });
       // Keep running without the hotkey instead of crashing; Home shows the reason.
       let error = registered.err().map(|e| {
-        format!("Ctrl+D is already in use by another app (or another copy of VoxScribe is running). Quit it and reopen VoxScribe. ({e})")
+        format!("Ctrl+D is already in use by another app (or another copy of Talkie is running). Quit it and reopen Talkie. ({e})")
       });
       log_line(&format!(
         "startup: version {} accessibility_trusted={} hotkey={}",

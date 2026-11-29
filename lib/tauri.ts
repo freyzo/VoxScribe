@@ -4,7 +4,7 @@ export function isTauri(): boolean {
   return "__TAURI_INTERNALS__" in window
 }
 
-/** Bring the VoxScribe window to the front (e.g. to show an error while another app is focused). */
+/** Bring the Talkie window to the front (e.g. to show an error while another app is focused). */
 export async function revealWindow(): Promise<void> {
   if (!isTauri()) return
   try {
@@ -17,7 +17,7 @@ export async function revealWindow(): Promise<void> {
   }
 }
 
-/** Whether macOS lets VoxScribe paste into other apps. Always true outside Tauri. */
+/** Whether macOS lets Talkie paste into other apps. Always true outside Tauri. */
 export async function isAccessibilityTrusted(): Promise<boolean> {
   if (!isTauri()) return true
   try {
@@ -45,7 +45,7 @@ export async function getHotkeyError(): Promise<string | null> {
   }
 }
 
-/** Write a line to the app log (~/Library/Logs/VoxScribe/voxscribe.log). */
+/** Write a line to the app log (~/Library/Logs/Talkie/talkie.log). */
 export function logEvent(message: string): void {
   if (!isTauri()) return
   import("@tauri-apps/api/core")

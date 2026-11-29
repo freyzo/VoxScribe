@@ -37,6 +37,7 @@ pub struct Db {
 impl Db {
   pub fn open(app_data_dir: PathBuf) -> Result<Self, String> {
     std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
+    // Pre-rename file name; changing it would hide existing dictionary and history.
     let db_path = app_data_dir.join("voxscribe.db");
     let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
 

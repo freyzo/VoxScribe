@@ -36,7 +36,7 @@ export class AppErrorBoundary extends React.Component<
         >
           <h1 className="text-lg font-semibold">Something went wrong</h1>
           <p className="max-w-md text-center text-sm text-muted-foreground">
-            VoxScribe hit an unexpected error. Reload to try again.
+            Talkie hit an unexpected error. Reload to try again.
           </p>
           <pre className="max-h-32 max-w-full overflow-auto rounded border border-border bg-muted p-3 text-xs">
             {this.state.error.message}

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sttModel: "whisper-tiny",
 }
 
+// Pre-rename key; changing it would drop users' saved settings.
 const STORAGE_KEY = "voxscribe.settings"
 const STT_MODELS: SttModel[] = ["whisper-tiny", "whisper-small"]
 

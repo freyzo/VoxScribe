@@ -11,4 +11,4 @@ src-tauri/target/
 *.tsbuildinfo
 
 # Large local media
-public/VoxScribe.mov
+public/Talkie.mov

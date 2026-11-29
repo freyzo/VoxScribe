@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sign VoxScribe.app with a stable, local self-signed certificate.
+# Sign Talkie.app with a stable, local self-signed certificate.
 #
 # macOS ties Accessibility and Microphone permissions to an app's code signature.
 # Unsigned (ad-hoc) builds get a new identity on every build, so permissions are lost.
@@ -9,7 +9,8 @@
 # and is created on first run. It is not trusted by Gatekeeper; it only keeps the identity stable.
 set -eu
 
-APP="${1:-src-tauri/target/release/bundle/macos/VoxScribe.app}"
+APP="${1:-src-tauri/target/release/bundle/macos/Talkie.app}"
+# Pre-rename paths and names below keep reusing the existing certificate, so macOS keeps permissions.
 DIR="$HOME/Library/Application Support/VoxScribe-signing"
 KC="$DIR/signing.keychain-db"
 PW_FILE="$DIR/keychain-password"

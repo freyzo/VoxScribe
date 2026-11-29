@@ -1,14 +1,14 @@
-# VoxScribe
+# Talkie
 
 Local voice dictation for macOS: hold **Control+D**, speak English, release, and the text is pasted into whatever app you are using. Speech recognition runs on your Mac.
 
 ## Preview
 
-![VoxScribe Preview](public/VoxScribe.gif)
+![Talkie Preview](public/Talkie.gif)
 
 ## Why This Project
 
-I built VoxScribe because voice input should be private, fast, and work everywhere — without sending your words to the cloud.
+I built Talkie because voice input should be private, fast, and work everywhere — without sending your words to the cloud.
 Goal: let users dictate into any app with on-device transcription.
 
 Context:
@@ -23,7 +23,7 @@ Sources:
 ## Features
 
 - **English only for now.** Other languages are planned; the language setting lives in `lib/types.ts` (`SourceLanguage`) and the `source_language` history column.
-- Hold **Control+D** anywhere (any app, any VoxScribe page) to record; release to transcribe and paste into the focused app.
+- Hold **Control+D** anywhere (any app, any Talkie page) to record; release to transcribe and paste into the focused app.
   While recording, the menu bar icon turns orange and its bars animate.
 - On-device speech-to-text with Whisper **tiny.en** (fast) or **small.en** (more accurate), chosen on the Model page.
 - Dictionary (similar to Wispr Flow's):
@@ -55,12 +55,12 @@ Mic (native capture in Rust via cpal, resampled to 16 kHz mono)
 - **Rust side** (`src-tauri/`, Tauri 2):
   - global shortcut Control+D (`tauri-plugin-global-shortcut`) emits `start_dictation` / `stop_dictation`;
   - `start_recording` / `stop_recording` capture the microphone natively (`recorder.rs`), so recording works
-    while the VoxScribe window is hidden or behind other apps;
-  - `inject_text` checks Accessibility, pastes via clipboard + Cmd+V (hiding VoxScribe first only if it has
+    while the Talkie window is hidden or behind other apps;
+  - `inject_text` checks Accessibility, pastes via clipboard + Cmd+V (hiding Talkie first only if it has
     focus), then restores the previous clipboard;
   - SQLite (`rusqlite`) stores the dictionary and history in the app data directory (`voxscribe.db`);
   - runs as a macOS accessory app (no Dock icon) so the target app keeps focus; closing the window hides it;
-  - writes a diagnostic log to `~/Library/Logs/VoxScribe/voxscribe.log`.
+  - writes a diagnostic log to `~/Library/Logs/Talkie/talkie.log`.
 
 ## Project Structure
 
@@ -92,7 +92,7 @@ public/
 └── transcription-worker.js     # Whisper Web Worker
 scripts/
 ├── wait-dev-server.mjs         # starts Next dev server for tauri dev
-└── macos-sign.sh               # signs VoxScribe.app with a stable local certificate
+└── macos-sign.sh               # signs Talkie.app with a stable local certificate
 src-tauri/
 ├── src/lib.rs                  # commands, global shortcut, inject_text, Accessibility check, log
 ├── src/db.rs                   # SQLite
@@ -109,16 +109,16 @@ Requirements: Node.js, pnpm, and Rust (for Tauri).
 ```bash
 pnpm install
 pnpm tauri:dev     # run the desktop app in development
-pnpm tauri:build   # build and sign VoxScribe.app
+pnpm tauri:build   # build and sign Talkie.app
 pnpm typecheck     # TypeScript check
 ```
 
-Install the built app (quit VoxScribe from the tray first; replacing a running app can break it):
+Install the built app (quit Talkie from the tray first; replacing a running app can break it):
 
 ```bash
-rm -rf /Applications/VoxScribe.app
-cp -R src-tauri/target/release/bundle/macos/VoxScribe.app /Applications/
-open /Applications/VoxScribe.app
+rm -rf /Applications/Talkie.app
+cp -R src-tauri/target/release/bundle/macos/Talkie.app /Applications/
+open /Applications/Talkie.app
 ```
 
 `pnpm dev` runs only the web UI in a browser; pasting into other apps needs the desktop app.
@@ -127,15 +127,15 @@ open /Applications/VoxScribe.app
 
 ## macOS permissions
 
-1. **Microphone**: macOS asks the first time you record. If you denied it, enable VoxScribe under System Settings → Privacy & Security → Microphone.
+1. **Microphone**: macOS asks the first time you record. If you denied it, enable Talkie under System Settings → Privacy & Security → Microphone.
 2. **Accessibility**: required to paste into other apps. Add the app under System Settings → Privacy & Security → Accessibility.
-   - Dev build: click **+**, press Cmd+Shift+G, go to `src-tauri/target/debug` and select **voxscribe**.
-   - Built app: add **VoxScribe**.
-   - Easiest: click **Open Settings** on the Home banner; macOS adds VoxScribe to the list and you switch it on.
+   - Dev build: click **+**, press Cmd+Shift+G, go to `src-tauri/target/debug` and select **talkie**.
+   - Built app: add **Talkie**.
+   - Easiest: click **Open Settings** on the Home banner; macOS adds Talkie to the list and you switch it on.
    - `pnpm tauri:build` signs the app with a local self-signed certificate (`scripts/macos-sign.sh`, created on
      first run in `~/Library/Application Support/VoxScribe-signing`). The stable signature means macOS keeps the
      Microphone and Accessibility permissions across rebuilds. It is not a Developer ID, so it's for local use only.
-3. VoxScribe has no Dock icon. Open its window from the menu bar tray icon. Closing the window only hides it;
+3. Talkie has no Dock icon. Open its window from the menu bar tray icon. Closing the window only hides it;
    Ctrl+D keeps working. Quit from the tray menu.
 
 ## Troubleshooting
@@ -143,13 +143,13 @@ open /Applications/VoxScribe.app
 Check the log first; it records each step of a dictation:
 
 ```bash
-tail -20 ~/Library/Logs/VoxScribe/voxscribe.log
+tail -20 ~/Library/Logs/Talkie/talkie.log
 ```
 
 | Log / symptom | Meaning and fix |
 | --- | --- |
-| No `hotkey: pressed` line when you press Control+D | Another app (or another VoxScribe copy) owns Control+D. Quit it and reopen VoxScribe. |
-| `start_recording -> Err(...)` | Microphone is blocked or missing. Enable VoxScribe under Privacy & Security → Microphone. |
-| `inject_text: blocked, accessibility not trusted` | Turn on VoxScribe under Privacy & Security → Accessibility. |
-| Accessibility looks on but paste is still blocked | The entry belongs to an older build. Run `tccutil reset Accessibility app.voxscribe`, reopen VoxScribe, and switch it on again. |
+| No `hotkey: pressed` line when you press Control+D | Another app (or another Talkie copy) owns Control+D. Quit it and reopen Talkie. |
+| `start_recording -> Err(...)` | Microphone is blocked or missing. Enable Talkie under Privacy & Security → Microphone. |
+| `inject_text: blocked, accessibility not trusted` | Turn on Talkie under Privacy & Security → Accessibility. |
+| Accessibility looks on but paste is still blocked | The entry belongs to an older build. Run `tccutil reset Accessibility app.voxscribe`, reopen Talkie, and switch it on again. |
 | `inject_text: ... -> Ok(())` but nothing appears | The target app ignored Cmd+V (for example a secure password field). The text is still on Home to copy. |

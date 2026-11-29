@@ -25,7 +25,7 @@ function historyFromDb(r: DbHistoryEntry): HistoryEntry {
   }
 }
 
-export default function VoxScribeApp() {
+export default function TalkieApp() {
   const [activePage, setActivePage] = useState<PageId>("home")
 
   useEffect(() => {

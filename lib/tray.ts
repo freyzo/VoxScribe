@@ -29,7 +29,7 @@ async function loadPng(path: string): Promise<Uint8Array> {
 export function setTrayRecording(recording: boolean): void {
   const t = tray
   if (!t || !idleIcon) return
-  enqueue(() => t.setTooltip(recording ? "VoxScribe – Listening…" : "VoxScribe"))
+  enqueue(() => t.setTooltip(recording ? "Talkie – Listening…" : "Talkie"))
   if (animation) {
     clearInterval(animation)
     animation = null
@@ -74,13 +74,13 @@ async function createTray(): Promise<void> {
         { id: "dictation", text: "Start / stop dictation", action: () => emit("toggle_dictation") },
         {
           id: "show",
-          text: "Show VoxScribe",
+          text: "Show Talkie",
           action: () => {
             const win = getCurrentWindow()
             win.show().then(() => win.setFocus()).catch(() => {})
           },
         },
-        { id: "quit", text: "Quit VoxScribe", action: () => invoke("exit_app") },
+        { id: "quit", text: "Quit Talkie", action: () => invoke("exit_app") },
       ],
     })
 
@@ -92,17 +92,17 @@ async function createTray(): Promise<void> {
     )
 
     // Reuse the tray across webview reloads instead of adding a second icon.
-    let existing = await TrayIcon.getById("voxscribe")
+    let existing = await TrayIcon.getById("talkie")
     if (existing) {
       await existing.setMenu(menu)
       await existing.setIcon(icon)
       await existing.setTitle(null)
     } else {
       existing = await TrayIcon.new({
-        id: "voxscribe",
+        id: "talkie",
         icon,
         iconAsTemplate: true,
-        tooltip: "VoxScribe",
+        tooltip: "Talkie",
         menu,
         showMenuOnLeftClick: true,
       })

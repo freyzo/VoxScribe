@@ -6,7 +6,7 @@ import './globals.css'
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif-face', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'VoxScribe - Local AI Voice Dictation',
+  title: 'Talkie - Local AI Voice Dictation',
   description: 'Private, on-device English voice dictation for macOS.',
 }
 
@@ -43,7 +43,7 @@ export default function RootLayout({
             fontSize: "1rem",
           }}
         >
-          Loading VoxScribe…
+          Loading Talkie…
         </div>
         <div id="app-root"><TrayInit />{children}</div>
       </body>

@@ -16,7 +16,7 @@ const navItems: { id: PageId; label: string; icon: React.ComponentType<{ classNa
   { id: "model", label: "Model", icon: AudioLines },
 ]
 
-function VoxScribeLogo({ className }: { className?: string }) {
+function TalkieLogo({ className }: { className?: string }) {
   return (
     <svg
       width="28"
@@ -41,9 +41,9 @@ export function AppSidebar({ activePage, onPageChange }: AppSidebarProps) {
     <aside className="flex h-full w-[220px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar glass:border-black/5 glass:bg-transparent">
       {/* Logo (extra top space in the app for the window buttons) */}
       <div className="flex items-center gap-2.5 px-5 pt-6 pb-8 glass:pt-12">
-        <VoxScribeLogo className="text-primary" />
+        <TalkieLogo className="text-primary" />
         <span className="font-serif text-xl font-medium text-sidebar-foreground">
-          VoxScribe
+          Talkie
         </span>
       </div>
 

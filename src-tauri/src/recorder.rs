@@ -1,5 +1,5 @@
 //! Native microphone capture. Recording in Rust instead of the webview means dictation
-//! works while the VoxScribe window is hidden or behind other apps.
+//! works while the Talkie window is hidden or behind other apps.
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
