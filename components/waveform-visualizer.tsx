@@ -1,19 +1,13 @@
 "use client"
 
 import { useRef, useEffect, useCallback } from "react"
-import { cn } from "@/lib/utils"
 
 interface WaveformVisualizerProps {
   levels: number[]
   isRecording: boolean
-  className?: string
 }
 
-export function WaveformVisualizer({
-  levels,
-  isRecording,
-  className,
-}: WaveformVisualizerProps) {
+export function WaveformVisualizer({ levels, isRecording }: WaveformVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationRef = useRef<number | null>(null)
   const smoothLevelsRef = useRef<number[]>(Array(64).fill(0))
@@ -69,7 +63,7 @@ export function WaveformVisualizer({
   return (
     <canvas
       ref={canvasRef}
-      className={cn("h-full w-full", className)}
+      className="h-full w-full"
       aria-label={isRecording ? "Audio waveform - recording active" : "Audio waveform - idle"}
       role="img"
     />

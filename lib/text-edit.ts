@@ -43,7 +43,7 @@ const letters = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
  * Small Metaphone-style sound key for English words: similar-sounding spellings share a key
  * ("json", "Jason", "Jayson" -> "JSN"; "Freya", "Fraya" -> "FR").
  */
-export function soundKey(word: string): string {
+function soundKey(word: string): string {
   let w = word.toLowerCase().replace(/[^a-z]/g, "")
   if (!w) return ""
   w = w

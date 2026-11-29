@@ -9,7 +9,6 @@ import { Plus, Search, X } from "lucide-react"
 export interface DictionaryWord {
   id: string
   word: string
-  createdAt: Date
 }
 
 interface DictionaryPageProps {

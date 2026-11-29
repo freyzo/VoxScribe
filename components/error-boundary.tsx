@@ -3,7 +3,6 @@
 import React from "react"
 
 interface State {
-  hasError: boolean
   error: Error | null
 }
 
@@ -14,13 +13,10 @@ export class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
   State
 > {
-  constructor(props: { children: React.ReactNode }) {
-    super(props)
-    this.state = { hasError: false, error: null }
-  }
+  state: State = { error: null }
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error }
+    return { error }
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
@@ -28,7 +24,7 @@ export class AppErrorBoundary extends React.Component<
   }
 
   render() {
-    if (this.state.hasError && this.state.error) {
+    if (this.state.error) {
       return (
         <div
           className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background p-8 text-foreground"

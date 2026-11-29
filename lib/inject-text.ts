@@ -13,7 +13,7 @@ let tauriInvokePromise: Promise<typeof import("@tauri-apps/api/core")> | null = 
 
 /** Preload Tauri API so first inject doesn't wait on dynamic import. Call on app load. */
 export function preloadTauriInject(): void {
-  if (typeof window === "undefined" || !isTauri()) return
+  if (!isTauri()) return
   if (!tauriInvokePromise) tauriInvokePromise = import("@tauri-apps/api/core")
 }
 

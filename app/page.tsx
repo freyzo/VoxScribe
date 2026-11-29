@@ -6,7 +6,7 @@ import { HomePage } from "@/components/home-page"
 import { DictionaryPage, type DictionaryWord } from "@/components/dictionary-page"
 import { ModelPage } from "@/components/model-page"
 import { AppErrorBoundary } from "@/components/error-boundary"
-import { SOURCE_LANGUAGE, type HistoryEntry, type SourceLanguage } from "@/lib/types"
+import type { HistoryEntry } from "@/lib/types"
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "@/lib/settings"
 import { dbDictList, dbDictAdd, dbDictDelete, dbHistoryList, dbHistoryAdd, dbHistoryDelete, parseDbTimestamp, type DbHistoryEntry } from "@/lib/db"
 import { useDictation, type DictationResult } from "@/hooks/use-dictation"
@@ -21,7 +21,6 @@ function historyFromDb(r: DbHistoryEntry): HistoryEntry {
     rawText: r.rawText,
     editedText: r.editedText,
     timestamp: parseDbTimestamp(r.timestamp),
-    sourceLanguage: r.sourceLanguage as SourceLanguage,
   }
 }
 
@@ -54,15 +53,7 @@ export default function TalkieApp() {
   // Load dictionary + history from SQLite on mount
   useEffect(() => {
     dbDictList()
-      .then((rows) => {
-        setWords(
-          rows.map((r) => ({
-            id: String(r.id),
-            word: r.word,
-            createdAt: parseDbTimestamp(r.createdAt),
-          }))
-        )
-      })
+      .then((rows) => setWords(rows.map((r) => ({ id: String(r.id), word: r.word }))))
       .catch(() => {}) // not in Tauri — keep empty
 
     dbHistoryList(HISTORY_LIMIT)
@@ -74,15 +65,15 @@ export default function TalkieApp() {
     // Wait for the DB id so the word can be deleted right away.
     let entry: DictionaryWord
     try {
-      const row = await dbDictAdd(word, "manual")
-      entry = { id: String(row.id), word: row.word, createdAt: parseDbTimestamp(row.createdAt) }
+      const row = await dbDictAdd(word)
+      entry = { id: String(row.id), word: row.word }
     } catch (err) {
       // In the app a failed save must not look saved; in a plain browser keep it in memory.
       if (isTauri()) {
         logEvent(`dict_add failed: ${String(err)}`)
         return
       }
-      entry = { id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`, word, createdAt: new Date() }
+      entry = { id: `${LOCAL_ID_PREFIX}${crypto.randomUUID()}`, word }
     }
     setWords((prev) => [entry, ...prev.filter((w) => w.id !== entry.id)])
   }, [])
@@ -96,7 +87,7 @@ export default function TalkieApp() {
     // Wait for the DB id so the entry can be deleted right away.
     let entry: HistoryEntry
     try {
-      entry = historyFromDb(await dbHistoryAdd(rawText, editedText, SOURCE_LANGUAGE))
+      entry = historyFromDb(await dbHistoryAdd(rawText, editedText))
     } catch (err) {
       // Still show it this session; outside the app history is never saved.
       if (isTauri()) logEvent(`history_add failed: ${String(err)}`)
@@ -105,7 +96,6 @@ export default function TalkieApp() {
         rawText,
         editedText,
         timestamp: new Date(),
-        sourceLanguage: SOURCE_LANGUAGE,
       }
     }
     setHistory((prev) => [entry, ...prev].slice(0, HISTORY_LIMIT))

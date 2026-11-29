@@ -22,33 +22,27 @@ export function parseDbTimestamp(value: string): Date {
   return new Date(hasZone ? value : value.replace(" ", "T") + "Z")
 }
 
-// --- Dictionary types ---
 export interface DbDictionaryWord {
   id: number
   word: string
-  type: string
-  createdAt: string
 }
 
-// --- History types ---
 export interface DbHistoryEntry {
   id: number
   rawText: string
   editedText: string
   timestamp: string
-  sourceLanguage: string
 }
 
-// --- Dictionary API ---
 export async function dbDictList(): Promise<DbDictionaryWord[]> {
   if (!isTauri()) return []
   const invoke = await getInvoke()
   return invoke("dict_list")
 }
 
-export async function dbDictAdd(word: string, wordType: string = "manual"): Promise<DbDictionaryWord> {
+export async function dbDictAdd(word: string): Promise<DbDictionaryWord> {
   const invoke = await getInvoke()
-  return invoke("dict_add", { word, wordType })
+  return invoke("dict_add", { word })
 }
 
 export async function dbDictDelete(id: number): Promise<void> {
@@ -56,21 +50,15 @@ export async function dbDictDelete(id: number): Promise<void> {
   return invoke("dict_delete", { id })
 }
 
-// --- History API ---
-export async function dbHistoryList(limit: number = 200): Promise<DbHistoryEntry[]> {
+export async function dbHistoryList(limit: number): Promise<DbHistoryEntry[]> {
   if (!isTauri()) return []
   const invoke = await getInvoke()
   return invoke("history_list", { limit })
 }
 
-export async function dbHistoryAdd(
-  rawText: string,
-  editedText: string,
-  sourceLanguage: string = "en"
-): Promise<DbHistoryEntry> {
+export async function dbHistoryAdd(rawText: string, editedText: string): Promise<DbHistoryEntry> {
   const invoke = await getInvoke()
-  // The edit_mode column is kept for existing rows; editing modes were removed.
-  return invoke("history_add", { rawText, editedText, editMode: "raw", sourceLanguage })
+  return invoke("history_add", { rawText, editedText })
 }
 
 export async function dbHistoryDelete(id: number): Promise<void> {

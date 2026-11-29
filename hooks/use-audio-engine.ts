@@ -3,13 +3,13 @@
 import { useState, useRef, useCallback, useEffect } from "react"
 import { isTauri } from "@/lib/tauri"
 
-export interface AudioEngineState {
+interface AudioEngineState {
   audioLevels: number[]
   duration: number
   error: string | null
 }
 
-export interface AudioEngineActions {
+interface AudioEngineActions {
   /** Resolves true once the mic is capturing, false if it could not start. */
   startRecording: () => Promise<boolean>
   /** Stops recording and returns 16 kHz mono samples (null if nothing was captured). */

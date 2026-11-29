@@ -231,9 +231,9 @@ fn dict_list(app: tauri::AppHandle) -> Result<Vec<db::DictionaryWord>, String> {
 }
 
 #[tauri::command]
-fn dict_add(app: tauri::AppHandle, word: String, word_type: Option<String>) -> Result<db::DictionaryWord, String> {
+fn dict_add(app: tauri::AppHandle, word: String) -> Result<db::DictionaryWord, String> {
   let db = app.state::<db::Db>();
-  db.add_word(&word, word_type.as_deref().unwrap_or("manual"))
+  db.add_word(&word)
 }
 
 #[tauri::command]
@@ -244,15 +244,15 @@ fn dict_delete(app: tauri::AppHandle, id: i64) -> Result<(), String> {
 
 // --- History commands ---
 #[tauri::command]
-fn history_list(app: tauri::AppHandle, limit: Option<i64>) -> Result<Vec<db::HistoryEntry>, String> {
+fn history_list(app: tauri::AppHandle, limit: i64) -> Result<Vec<db::HistoryEntry>, String> {
   let db = app.state::<db::Db>();
-  db.list_history(limit.unwrap_or(200))
+  db.list_history(limit)
 }
 
 #[tauri::command]
-fn history_add(app: tauri::AppHandle, raw_text: String, edited_text: String, edit_mode: String, source_language: Option<String>) -> Result<db::HistoryEntry, String> {
+fn history_add(app: tauri::AppHandle, raw_text: String, edited_text: String) -> Result<db::HistoryEntry, String> {
   let db = app.state::<db::Db>();
-  db.add_history(&raw_text, &edited_text, &edit_mode, source_language.as_deref().unwrap_or("en"))
+  db.add_history(&raw_text, &edited_text)
 }
 
 #[tauri::command]

@@ -11,8 +11,8 @@ import { applyDictionary, collapseRepetition, vocabularyFromDictionary } from "@
 
 const MAX_RECORDING_MS = 5 * 60 * 1000
 
-export type DictationPhase = "idle" | "starting" | "recording" | "processing"
-export type ModelStatus = "loading" | "ready" | "error"
+type DictationPhase = "idle" | "starting" | "recording" | "processing"
+type ModelStatus = "loading" | "ready" | "error"
 
 export interface DictationResult {
   rawText: string
@@ -220,7 +220,6 @@ export function useDictation(options: DictationOptions) {
     lastText,
     modelStatus,
     modelError,
-    toggle,
   }
 }
 
