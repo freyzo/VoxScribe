@@ -10,11 +10,11 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/freyzo/touch-lock/main/assets/macos.png" alt="macOS" height="28" />
-  <a href="https://github.com/freyzo/talkie"><img src="https://img.shields.io/badge/talkie-000000?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" /></a>
-  <img src="https://img.shields.io/badge/Tauri_2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri 2" />
-  <img src="https://img.shields.io/badge/Whisper-on--device-412991?style=for-the-badge" alt="Whisper on-device" />
-  <a href="https://freyzo.github.io/talkie/"><img src="https://img.shields.io/badge/Download-C96442?style=for-the-badge&logo=apple&logoColor=white" alt="Download" /></a>
+  <img src="docs/badges/tags.svg" alt="macOS · Tauri 2 · On-device Whisper" height="28" />
+</p>
+
+<p align="center">
+  <a href="https://freyzo.github.io/talkie/"><img src="docs/badges/download.svg" alt="Download for Mac" height="76" /></a>
 </p>
 
 ---

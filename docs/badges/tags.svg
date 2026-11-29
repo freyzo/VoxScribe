@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="314" height="28" viewBox="0 0 314 28" role="img" aria-label="macOS, Tauri 2, On-device Whisper">
+  <style>
+    rect { fill: #F0EEE6; }
+    text { fill: #3D3929; font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+  </style>
+  <rect x="0" y="0" width="72" height="28" rx="14" />
+  <text x="36" y="14">macOS</text>
+  <rect x="80" y="0" width="76" height="28" rx="14" />
+  <text x="118" y="14">Tauri 2</text>
+  <rect x="164" y="0" width="150" height="28" rx="14" />
+  <text x="239" y="14">On-device Whisper</text>
+</svg>
