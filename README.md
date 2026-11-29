@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/badges/tags.svg" alt="macOS · Tauri 2 · On-device Whisper" height="28" />
+  <img src="docs/badges/tags.svg" alt="macOS · Tauri 2 · Speech-to-text" height="28" />
 </p>
 
 <p align="center">
