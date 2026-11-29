@@ -41,7 +41,6 @@
     .cmd code::before { content: "$ "; color: #9C9A92; }
     .copy { flex-shrink: 0; border: 0; border-radius: 8px; background: var(--primary); color: #fff; font: 600 14px var(--sans); padding: 8px 14px; cursor: pointer; }
     .copy:hover { filter: brightness(1.08); }
-    .hint { color: var(--muted); font-size: 14px; margin: 10px 0 0; text-align: left; }
 
     .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; margin: 28px 0; }
     .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
@@ -84,7 +83,6 @@
             <code id="cmd">curl -fsSL https://freyzo.github.io/talkie/install.sh | sh</code>
             <button class="copy" id="copy" type="button">Copy</button>
           </div>
-          <p class="hint">Open <strong>Terminal</strong>, paste, and press Return. Talkie installs to Applications and opens.</p>
 
           <div class="or">or</div>
 
