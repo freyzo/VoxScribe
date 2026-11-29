@@ -27,4 +27,9 @@ xattr -dr com.apple.quarantine "$DEST/Talkie.app" 2>/dev/null || true
 
 echo "Installed $DEST/Talkie.app"
 echo "Look for the Talkie icon in your menu bar, then hold Control+D to dictate."
-open "$DEST/Talkie.app"
+# A just-copied app may not be registered with Launch Services yet (open fails with -600).
+for _ in 1 2 3 4 5; do
+  open "$DEST/Talkie.app" 2>/dev/null && exit 0
+  sleep 1
+done
+echo "Open Talkie from your Applications folder to finish." >&2
